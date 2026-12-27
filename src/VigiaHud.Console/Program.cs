@@ -12,6 +12,7 @@ try
         "info" => InfoCommand.Run(options, output),
         "hoja" => SheetCommand.Run(options, output),
         "juzgar" => JudgeCommand.Run(options, output),
+        "personas" => PeopleCommand.Run(options, output),
         _ => Usage(error),
     };
 }
@@ -34,6 +35,11 @@ static int Usage(TextWriter error)
                 [--umbral 20] [--area 1] [--luz 60] [--seguidos 2] [--reducir 2] [--referencia anterior|fondo]
                 [--aprendizaje 5] [--cada 1] [--cooldown 120] [--adelanto 5]
                 (área, luz y aprendizaje en %; cada, cooldown y adelanto en segundos)
+
+          personas <modelo>     pasa un modelo de personas por las fotos de las grabaciones etiquetadas
+                [--seguro 50] [--girar 0|90|180|270]
+                (seguro en %; sin --girar, como si el móvil estuviera de pie)
+                <modelo> es el fichero .onnx o su nombre en %USERPROFILE%\.vigiahud\modelos (por ejemplo dfine_n)
 
           --carpeta <ruta>      dónde están las grabaciones (por defecto %USERPROFILE%\.vigiahud\secuencias)
 

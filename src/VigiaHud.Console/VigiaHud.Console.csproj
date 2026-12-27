@@ -7,6 +7,11 @@
     <RootNamespace>VigiaHud.Console</RootNamespace>
   </PropertyGroup>
 
+  <!-- Runs the person models tried on the PC (DECISIONS 029). -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\VigiaHud.Core\VigiaHud.Core.csproj" />
   </ItemGroup>

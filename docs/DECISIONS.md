@@ -503,3 +503,29 @@ Formato: contexto → decisión → alternativas descartadas.
 - Alternativas: afinar el movimiento a fondo antes del modelo (descartado: lo ata a la habitación donde se ajusta);
   recalibrar en cada sitio (descartado: exige pruebas en cada cambio); solo el modelo, sin movimiento (se decidirá con
   la medida en el OPPO).
+
+## 029 — Probar modelos de personas en el PC con ONNX Runtime
+- Contexto: DECISIONS 028 deja la decisión a un modelo ya entrenado. Hay que elegirlo con las grabaciones, antes de tocar
+  el móvil. Licencias, tamaños y mantenimiento comprobados en la fuente el 2026-12-27.
+- Decisión (del autor, 2026-12-27): añadir a la consola, y solo a ella, `Microsoft.ML.OnnxRuntime` 1.32.0 (MIT, de
+  Microsoft, mantenido, sin clave ni red) y probar D-FINE-N y YOLOX (Nano y Tiny), los tres con licencia Apache 2.0. El
+  mismo motor vale en Android; allí sumaría unos 14 MB de descarga (36 MB instalado).
+- Cómo: `personas <modelo>` pasa el modelo por todas las fotos etiquetadas, sin movimiento delante. Los modelos viven en
+  `%USERPROFILE%\.vigiahud\modelos\`, fuera del repo. Los JPEG se leen con GDI+, que ya está en Windows, para no añadir
+  un paquete de imágenes; el comando solo funciona en Windows.
+- Resultado (8 grabaciones, 480 fotos, un solo sitio; seguro al 50 %):
+
+  | Modelo | Visitas con luz | Fotos con alguien, con luz | Visitas con poca luz | Fotos vacías con falsa persona | ms en el PC |
+  |---|---|---|---|---|---|
+  | YOLOX-Nano (3,7 MB) | 6 de 6 | 37 de 44 | 0 de 7 | 0 de 426 | 25 |
+  | YOLOX-Tiny (20 MB) | 6 de 6 | 37 de 44 | 1 de 7 | 0 de 426 | 62 |
+  | D-FINE-N (15 MB) | 5 de 6 | 22 de 44 | 0 de 7 | 0 de 426 | 87 |
+
+  - La cortina y la luz del techo, que hacían saltar al movimiento, no engañan a ninguno.
+  - La foto tiene que estar derecha: sin girarla, YOLOX-Nano baja de 37 a 13 fotos de 44. En el móvil hará falta
+    `GravityReader` (DECISIONS 022).
+  - Aclarar las fotos oscuras apenas ayuda (de 0 a 1 de 10 con YOLOX-Nano): con poca luz hace falta más luz.
+  - D-FINE-N se comprobó con una foto pública conocida: está bien conectado, pero en estas fotos duda más.
+  - La versión reducida de D-FINE-N (4,5 MB) no gana nada y en el PC tarda diez veces más.
+- Alternativas: YOLO de Ultralytics (AGPL: obligaría a cambiar la licencia MIT del proyecto); DEIMv2 (prohíbe el uso
+  comercial); EfficientDet-Lite0 (otro motor y licencia del modelo sin aclarar); NanoDet-Plus (parado desde 2024).

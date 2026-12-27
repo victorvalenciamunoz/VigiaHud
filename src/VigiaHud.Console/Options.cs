@@ -131,6 +131,24 @@ public sealed class Options
         return [.. Directory.GetFiles(Folder, "*.vseq").Order(StringComparer.Ordinal)];
     }
 
+    /// <summary>The model file <see cref="Argument"/> names: a path, or a name in the models folder, next to the recordings' one.</summary>
+    public string Model()
+    {
+        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".vigiahud", "modelos");
+        if (Argument is null)
+        {
+            throw new UsageException($"Di qué modelo: el fichero .onnx o su nombre en {folder}.");
+        }
+
+        var named = Path.Combine(folder, Argument + ".onnx");
+        return File.Exists(Argument) ? Path.GetFullPath(Argument)
+            : File.Exists(named) ? named
+            : throw new UsageException($"No encuentro el modelo «{Argument}» en {folder}.");
+    }
+
+    /// <summary>The quarter turn asked for the photos; null if not given.</summary>
+    public int? Turn() => Choice("girar", "0", "90", "180", "270") is { } turn ? int.Parse(turn, CultureInfo.InvariantCulture) : null;
+
     /// <summary>The one recording <see cref="Argument"/> names: a path, or a piece of a file name in the folder.</summary>
     public string Recording()
     {

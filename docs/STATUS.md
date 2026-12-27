@@ -77,7 +77,9 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
   - [x] 3.2 El juez (avisos, cooldown, aciertos y fallos) y `juzgar`; primera tabla (2026-11-07).
   - [ ] 3.3 Valores fijos y sensibles para el movimiento, que solo despierta al modelo; sin `barrer` a fondo ni máscaras
     (DECISIONS 028).
-- [ ] Paso 4 — El modelo de personas en el PC: comparar opciones, elegir con el autor y pasarlo por las grabaciones.
+- [ ] Paso 4 — El modelo de personas en el PC (DECISIONS 029):
+  - [x] Comparar opciones y pasar D-FINE-N y YOLOX (Nano y Tiny) por las 8 grabaciones con `personas` (2026-12-27).
+  - [ ] Que el autor elija. Propuesto: YOLOX-Nano.
 - [ ] Paso 5 — El modelo en el OPPO: cuánto tarda y cuánto gasta. El límite era 5,8 %/h y la app por debajo del 25 % de
   un núcleo (DECISIONS 024); con esa medida se revisa y se decide si el movimiento hace falta.
 - [ ] Paso 6 — En la vigilancia: movimiento, modelo y cooldown; primero solo registro y foto guardada, después el aviso.
@@ -85,6 +87,10 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
 - [ ] Paso 8 — Juez de la fase: grabaciones de sitios que no se usaron para elegir los valores; tabla aquí.
 
 ### Cómo se validó
+
+- Paso 4, comparación (2026-12-27): `personas` con los cuatro ficheros sobre las 8 grabaciones, y D-FINE-N y YOLOX con una
+  foto pública conocida, para ver que estaban bien conectados. Tabla en DECISIONS 029. Sin tests nuevos: es código de
+  prueba en la consola; el del modelo elegido pasará a Core con los suyos.
 
 - Paso 1.1: 87 tests nuevos.
   - `LumaImageTests`: medias redondeadas, relleno de fila, bordes que no llenan un bloque y tamaños inválidos.
@@ -147,6 +153,31 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
   | luz-techo | 0 | 0 | 0 | 1 | |
   | persona-poca-luz | 7 | 0 | 7 | 0 | todas perdidas |
   | **Total** | 13 | 6 | 7 | 3 (22,5 por hora) | |
+
+## Revisión del código (2026-12-27): fallos sin arreglar
+
+Propuesto al autor hacerlos antes de llevar el modelo al móvil. Los marcados con (S) se vieron en una simulación en el PC;
+los demás salen de leer el código y no se han reproducido en el móvil.
+
+Importantes:
+- [ ] (S) Si la cámara deja de dar fotos, el bot sigue diciendo "Sigo vivo. Vigilando desde hace…": ni el latido ni
+  `/estado` la miran. Propuesto, por confirmar: aviso a los 5 min sin fotos, otro al volver, y el dato en ambos textos.
+- [ ] `CameraCapturer` solo reabre si Android avisa de que ha perdido la cámara. Se queda parada si el flujo se atasca, si
+  la apertura no contesta o si al arrancar no aparece la cámara trasera (ahí no llama a `MarkLost`).
+- [ ] `WatchService`: un fallo en `StartBot` tumba la vigilancia, y ocurre antes de programar `WatchdogReceiver`.
+- [ ] `WatchService`: sin permiso de cámara se para antes de `StartForeground`; Android cierra la app por eso, y el
+  vigilante lo repite cada 10 min.
+
+Medianos:
+- [ ] (S) Un `/foto` que no logra enviarse se reintenta sin fin y bloquea los comandos que van detrás (`TelegramPoller`).
+- [ ] Si falla una foto grande, `_still` no se limpia y las siguientes salen pequeñas hasta que se reabra la cámara.
+- [ ] (S) `MotionJudge`: una visita se da por detectada con el movimiento de la siguiente si empieza menos de 3 s después.
+
+Pequeños:
+- [ ] (S) `juzgar` ignora las opciones mal escritas y se rompe con una grabación dañada.
+- [ ] (S) `Outbox`: con la cola llena, encolar mientras se envía el primero pierde otro mensaje.
+- [ ] `WatchPage` lee todo el registro para enseñar 8 líneas y no se da de baja de `RunningChanged`.
+- [ ] (S) Un comando de hace horas se obedece al volver la red. Hoy importa poco; con `/desarmar` (fase 5), mucho.
 
 ## Por ver de las fases cerradas
 
