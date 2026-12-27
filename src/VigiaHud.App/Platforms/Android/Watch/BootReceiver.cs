@@ -38,8 +38,7 @@ public sealed class BootReceiver : BroadcastReceiver
 
         try
         {
-            var start = new Intent(context, typeof(WatchService)).SetAction(WatchService.ActionStart);
-            context.StartForegroundService(start);
+            WatchService.RequestStart(context);
             // Not a LogKind.Start: the service writes its own "service started" line, and the judge counts those.
             Say(log, LogKind.Info, $"{reason}: service start requested");
         }

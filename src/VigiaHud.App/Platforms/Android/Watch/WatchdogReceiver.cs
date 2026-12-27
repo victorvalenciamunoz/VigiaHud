@@ -46,7 +46,7 @@ public sealed class WatchdogReceiver : BroadcastReceiver
 
         try
         {
-            context.StartForegroundService(new Intent(context, typeof(WatchService)).SetAction(WatchService.ActionStart));
+            WatchService.RequestStart(context);
             log?.Write(LogKind.Info, "watchdog: service was not running; start requested");
         }
         catch (Exception error)

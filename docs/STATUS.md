@@ -79,7 +79,8 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
     (DECISIONS 028).
 - [ ] Paso 4 — El modelo de personas en el PC (DECISIONS 029):
   - [x] Comparar opciones y pasar D-FINE-N y YOLOX (Nano y Tiny) por las 8 grabaciones con `personas` (2026-12-27).
-  - [ ] Que el autor elija. Propuesto: YOLOX-Nano.
+  - [x] El autor elige YOLOX-Nano (2026-12-27).
+  - [ ] Pasarlo de la consola a Core, con sus tests.
 - [ ] Paso 5 — El modelo en el OPPO: cuánto tarda y cuánto gasta. El límite era 5,8 %/h y la app por debajo del 25 % de
   un núcleo (DECISIONS 024); con esa medida se revisa y se decide si el movimiento hace falta.
 - [ ] Paso 6 — En la vigilancia: movimiento, modelo y cooldown; primero solo registro y foto guardada, después el aviso.
@@ -88,6 +89,10 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
 
 ### Cómo se validó
 
+- Fallos importantes de la revisión (2026-12-27): 15 tests nuevos (`CameraWatchTests`, textos y `BotRunnerTests`), 401 en
+  verde, y solución compilada con la app y 0 avisos. En el OPPO, provocados: cámara sin fotos 6 min, apertura que no
+  contesta y bot que no arranca; se recuperó de los tres y los avisos llegaron
+  (`verificacion/2026-12-27-fase3-camara-muda.md`).
 - Paso 4, comparación (2026-12-27): `personas` con los cuatro ficheros sobre las 8 grabaciones, y D-FINE-N y YOLOX con una
   foto pública conocida, para ver que estaban bien conectados. Tabla en DECISIONS 029. Sin tests nuevos: es código de
   prueba en la consola; el del modelo elegido pasará a Core con los suyos.
@@ -154,19 +159,20 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
   | persona-poca-luz | 7 | 0 | 7 | 0 | todas perdidas |
   | **Total** | 13 | 6 | 7 | 3 (22,5 por hora) | |
 
-## Revisión del código (2026-12-27): fallos sin arreglar
+## Revisión del código (2026-12-27)
 
-Propuesto al autor hacerlos antes de llevar el modelo al móvil. Los marcados con (S) se vieron en una simulación en el PC;
+Primero los importantes, antes de llevar el modelo al móvil. Los marcados con (S) se vieron en una simulación en el PC;
 los demás salen de leer el código y no se han reproducido en el móvil.
 
 Importantes:
-- [ ] (S) Si la cámara deja de dar fotos, el bot sigue diciendo "Sigo vivo. Vigilando desde hace…": ni el latido ni
-  `/estado` la miran. Propuesto, por confirmar: aviso a los 5 min sin fotos, otro al volver, y el dato en ambos textos.
-- [ ] `CameraCapturer` solo reabre si Android avisa de que ha perdido la cámara. Se queda parada si el flujo se atasca, si
-  la apertura no contesta o si al arrancar no aparece la cámara trasera (ahí no llama a `MarkLost`).
-- [ ] `WatchService`: un fallo en `StartBot` tumba la vigilancia, y ocurre antes de programar `WatchdogReceiver`.
-- [ ] `WatchService`: sin permiso de cámara se para antes de `StartForeground`; Android cierra la app por eso, y el
-  vigilante lo repite cada 10 min.
+- [x] (S) Con la cámara muda, el bot decía "Sigo vivo. Vigilando desde hace…". Ahora avisa a los 5 min sin fotos y al
+  volver, y el latido y `/estado` lo dicen (2026-12-27, DECISIONS 030).
+- [x] `CameraCapturer` se cierra y se reabre si pasa 30 s abierta o abriéndose sin dar fotos, y reintenta si no aparece la
+  cámara trasera (2026-12-27).
+- [x] `WatchService`: un fallo del bot ya no tumba la vigilancia; el vigilante se programa lo primero y lo reintenta
+  (2026-12-27).
+- [ ] `WatchService`: sin permiso de cámara ya no se pide el servicio a Android. Escrito; falta verlo en el OPPO (hay que
+  quitar el permiso a mano, por `adb` no deja).
 
 Medianos:
 - [ ] (S) Un `/foto` que no logra enviarse se reintenta sin fin y bloquea los comandos que van detrás (`TelegramPoller`).

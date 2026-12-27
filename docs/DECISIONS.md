@@ -527,5 +527,29 @@ Formato: contexto → decisión → alternativas descartadas.
   - Aclarar las fotos oscuras apenas ayuda (de 0 a 1 de 10 con YOLOX-Nano): con poca luz hace falta más luz.
   - D-FINE-N se comprobó con una foto pública conocida: está bien conectado, pero en estas fotos duda más.
   - La versión reducida de D-FINE-N (4,5 MB) no gana nada y en el PC tarda diez veces más.
+- Elección (del autor, 2026-12-27): **YOLOX-Nano**. Ve lo mismo que Tiny con luz, ocupa cinco veces menos y es el más
+  rápido; ninguno sirve con poca luz.
 - Alternativas: YOLO de Ultralytics (AGPL: obligaría a cambiar la licencia MIT del proyecto); DEIMv2 (prohíbe el uso
   comercial); EfficientDet-Lite0 (otro motor y licencia del modelo sin aclarar); NanoDet-Plus (parado desde 2024).
+
+## 030 — Una cámara muda se cuenta y se recupera, y nada tumba la vigilancia al arrancar
+- Contexto: la revisión del 2026-12-27 encontró cuatro formas de quedarse sin vigilar sin que nadie lo supiera: el bot no
+  miraba la cámara; esta solo se reabría si Android avisaba de su pérdida; un fallo al arrancar el bot paraba la
+  vigilancia antes de programar el vigilante; y sin permiso de cámara Android cerraba la app cada 10 min.
+- Decisión del autor (2026-12-27): aviso por Telegram a los **5 min sin fotos**.
+- Cómo:
+  - `CameraWatch` (Core) mira cuándo llegó la última foto, no lo que la cámara dice de sí misma: vale para cualquier causa.
+    Avisa una vez al perderse y otra al volver, con lo que duró. El latido y `/estado` dejan de decir "Vigilando" tras
+    1 min sin fotos; con la cámara bien añaden "La cámara da fotos.".
+  - `CameraCapturer`: abierta o abriéndose y 30 s sin una foto es un atasco; se cierra y se reabre como cualquier
+    pérdida. Cada apertura lleva un número, para que una abandonada que conteste tarde no toque a la nueva. Si no
+    aparece la cámara trasera, se reintenta.
+  - `WatchService`: lo primero es programar el vigilante y lo segundo la notificación; después, lo que puede fallar. Un
+    fallo del bot se apunta y el vigilante (cada 10 min) lo vuelve a arrancar.
+  - Sin permiso de cámara no se pide el servicio a Android (`WatchService.RequestStart`): desde Android 14 ni siquiera
+    podría ponerse en primer plano. Queda en el registro y el vigilante sigue probando.
+- Límites: sin permiso de cámara tampoco hay bot, así que el dueño solo lo nota porque falta el latido. Y si cerrar una
+  cámara atascada bloquea su hilo, no se reabre; el aviso sale igual.
+- Alternativas: avisar antes de 5 min (descartado: una reapertura o abrir la app de cámara un momento daría avisos);
+  reiniciar la app entera ante un atasco (se deja para si reabrir no basta); arrancar el bot sin cámara cuando falta el
+  permiso (posible en Android 10, no en 14; el permiso solo se pierde si alguien lo quita a mano).

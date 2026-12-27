@@ -22,17 +22,17 @@ public static class BotTexts
     public const string Unknown = "No te entiendo. Escribe /ayuda para ver lo que sé hacer.";
 
     /// <summary>
-    /// The answer to <c>/estado</c>: time watching, battery and charger, temperature, the last daily heartbeat, and a
+    /// The answer to <c>/estado</c>: time watching and whether the camera sees, battery and charger, temperature, the last daily heartbeat, and a
     /// warning if Android may put the watch to sleep (the battery-optimization exemption is lost on every reboot).
     /// </summary>
-    public static string Status(DeviceStatus device, TimeSpan watching, DateTimeOffset? lastDailyHeartbeat, DateTimeOffset now, TimeZoneInfo zone)
+    public static string Status(DeviceStatus device, TimeSpan watching, DateTimeOffset? blindSince, DateTimeOffset? lastDailyHeartbeat, DateTimeOffset now, TimeZoneInfo zone)
     {
         ArgumentNullException.ThrowIfNull(device);
         ArgumentNullException.ThrowIfNull(zone);
 
         var lines = new List<string>
         {
-            $"Vigilando desde hace {Duration(watching)}.",
+            Watching(watching, blindSince, now, zone),
             Battery(device),
             lastDailyHeartbeat is { } beat
                 ? $"Último latido diario: {Moment(beat, now, zone)}."
@@ -53,6 +53,7 @@ public static class BotTexts
     public static string DailyHeartbeat(
         DeviceStatus device,
         TimeSpan watching,
+        DateTimeOffset? blindSince,
         IReadOnlyCollection<Telegram.Outage> outagesLastDay,
         IReadOnlyCollection<PowerCut> powerCutsLastDay,
         HeartbeatPlan plan,
@@ -64,13 +65,14 @@ public static class BotTexts
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(zone);
 
+        var now = plan.SendAt;
         var due = TimeZoneInfo.ConvertTime(plan.DueAt, zone);
         var connection = Cuts("conexión", [.. outagesLastDay.Select(o => o.Duration)]);
         var power = Cuts("corriente", [.. powerCutsLastDay.Select(c => c.Duration)]);
         var lines = new List<string>
         {
             plan.Late ? string.Create(Spanish, $"Sigo vivo (con retraso: a las {due:HH:mm} no pude).") : "Sigo vivo.",
-            $"Vigilando desde hace {Duration(watching)}.",
+            Watching(watching, blindSince, now, zone),
             Battery(device),
             outagesLastDay.Count == 0 && powerCutsLastDay.Count == 0
                 ? "Últimas 24 h: sin cortes de conexión ni de corriente."
@@ -78,6 +80,27 @@ public static class BotTexts
         };
         AddDozeWarning(lines, device);
         return string.Join('\n', lines);
+    }
+
+    /// <summary>
+    /// The line that says whether the watch sees: being alive is not enough, a watch without frames watches nothing
+    /// (DECISIONS 030).
+    /// </summary>
+    private static string Watching(TimeSpan watching, DateTimeOffset? blindSince, DateTimeOffset now, TimeZoneInfo zone) => blindSince is { } since
+        ? $"Ojo: no estoy vigilando. La cámara no da fotos desde {Moment(since, now, zone)}."
+        : $"Vigilando desde hace {Duration(watching)}. La cámara da fotos.";
+
+    public static string CameraLost(CameraNotice.Lost notice, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        ArgumentNullException.ThrowIfNull(notice);
+        ArgumentNullException.ThrowIfNull(zone);
+        return $"La cámara no da fotos desde {Moment(notice.Since, now, zone)}: ahora mismo no vigilo. Sigo intentando abrirla y te aviso si vuelve.";
+    }
+
+    public static string CameraBack(CameraNotice.Back notice)
+    {
+        ArgumentNullException.ThrowIfNull(notice);
+        return $"La cámara vuelve a dar fotos. Estuve {Duration(notice.Silence)} sin vigilar.";
     }
 
     /// <summary>"Sin corriente desde hoy a las 03:12: …" with the battery and the rough margin left.</summary>

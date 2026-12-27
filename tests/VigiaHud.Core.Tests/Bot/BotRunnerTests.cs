@@ -56,7 +56,7 @@ public sealed class BotRunnerTests : IAsyncDisposable
         await SentAsync(1);
 
         Assert.Equal(
-            "Vigilando desde hace 2 d 3 h.\nBatería 87 %, enchufado, 31,2 °C.\nÚltimo latido diario: hoy a las 09:00.",
+            "Vigilando desde hace 2 d 3 h. La cámara da fotos.\nBatería 87 %, enchufado, 31,2 °C.\nÚltimo latido diario: hoy a las 09:00.",
             _telegram.Sent[0].Text);
     }
 
@@ -190,6 +190,47 @@ public sealed class BotRunnerTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_silent_camera_is_told_after_five_minutes_and_again_when_it_comes_back()
+    {
+        _memory.LastDailyHeartbeat = NineToday;
+        _environment.StoppedAt = _clock.GetUtcNow();
+
+        Run();
+        for (var minute = 1; minute <= 5; minute++)
+        {
+            await _clock.WaitForTimersAsync(minute);
+            Assert.Empty(_telegram.Sent);
+            _clock.Advance(TimeSpan.FromMinutes(1));
+        }
+
+        await SentAsync(1);
+        Assert.StartsWith("La cámara no da fotos desde hoy a las 13:00", _telegram.Sent[0].Text);
+
+        await _clock.WaitForTimersAsync(6);
+        _environment.StoppedAt = null;
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        await SentAsync(2);
+        Assert.Equal("La cámara vuelve a dar fotos. Estuve 6 min sin vigilar.", _telegram.Sent[1].Text);
+        Assert.Equal(
+            ["camera: no frames since 2026-10-29T12:00:00Z; owner told", "camera: frames again after 6 min; owner told"],
+            _log.Lines.Select(l => l.Message).Where(m => m.StartsWith("camera:", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task Status_and_heartbeat_do_not_claim_to_watch_without_frames()
+    {
+        _clock = new SteppingClock(NineToday);
+        _memory.LastDailyHeartbeat = NineToday.AddDays(-1);
+        _environment.StoppedAt = NineToday.AddMinutes(-2);
+        _telegram.Returns(Messages((Owner, "/estado")));
+
+        Run();
+        await SentAsync(2);
+
+        Assert.All(_telegram.Sent, s => Assert.Contains("Ojo: no estoy vigilando. La cámara no da fotos desde hoy a las 08:58.", s.Text));
+    }
+
+    [Fact]
     public async Task A_lost_exemption_is_told_as_soon_as_the_bot_starts()
     {
         _memory.LastDailyHeartbeat = NineToday;
@@ -282,6 +323,7 @@ public sealed class BotRunnerTests : IAsyncDisposable
 
     private void Run(Recorder? recorder = null)
     {
+        _environment.Now = _clock.GetUtcNow;
         var runner = new BotRunner(_telegram, Owner, _environment, _memory, _clock, _log, recorder: recorder);
         _run = runner.RunAsync(_stop.Token);
     }
@@ -303,6 +345,13 @@ public sealed class BotRunnerTests : IAsyncDisposable
         public TimeZoneInfo Zone => BotRunnerTests.Zone;
 
         public TimeSpan WatchingFor => TimeSpan.FromHours(51);
+
+        /// <summary>The camera streams all along unless a test stops it at an instant.</summary>
+        public DateTimeOffset? StoppedAt { get; set; }
+
+        public Func<DateTimeOffset> Now { get; set; } = () => default;
+
+        public DateTimeOffset LastFrameAt => StoppedAt ?? Now();
 
         public byte[]? Photo { get; set; } = [0xFF, 0xD8, 0xFF, 0xD9];
 

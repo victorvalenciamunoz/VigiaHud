@@ -68,6 +68,9 @@ public sealed class WatchService : Service
     private CancellationTokenSource? _botStop;
     private NetworkWatcher? _network;
 
+    /// <summary>The bot could not start or died: the watch goes on without it, and the watchdog tries again.</summary>
+    private volatile bool _botFailed;
+
     public static bool IsRunning
     {
         get { lock (Gate) { return _isRunning; } }
@@ -79,8 +82,29 @@ public sealed class WatchService : Service
     public override IBinder? OnBind(Intent? intent) => null;
 
     /// <summary>
-    /// Called by the watchdog alarm, which wakes the CPU even from deep sleep: renew the wake lock and, if the camera
-    /// is lost, reopen it now. Handler timers count awake time only, so on a sleeping phone they may never fire.
+    /// For everyone who starts the watch (page, boot, watchdog). Without the camera permission it throws instead of
+    /// asking Android: from Android 14 a camera service may not even go to the foreground without it, and an app that
+    /// asks for a foreground service and does not deliver is killed.
+    /// </summary>
+    public static void RequestStart(Context context)
+    {
+        if (!HasCameraPermission(context))
+        {
+            throw new InvalidOperationException(CameraPermissionMissing);
+        }
+
+        context.StartForegroundService(new Intent(context, typeof(WatchService)).SetAction(ActionStart));
+    }
+
+    private const string CameraPermissionMissing = "camera permission missing; the watch cannot start. Open the app and press INICIAR.";
+
+    private static bool HasCameraPermission(Context context) =>
+        context.CheckSelfPermission(global::Android.Manifest.Permission.Camera) == Permission.Granted;
+
+    /// <summary>
+    /// Called by the watchdog alarm, which wakes the CPU even from deep sleep: renew the wake lock, reopen the camera
+    /// now if it is lost or stalled, and start the bot again if it failed. Handler timers count awake time only, so on a
+    /// sleeping phone they may never fire.
     /// </summary>
     public static void CheckFromWatchdog()
     {
@@ -99,6 +123,12 @@ public sealed class WatchService : Service
 
             service.RenewWakeLock();
             service._camera?.EnsureStreaming();
+            if (service._botFailed)
+            {
+                service._log?.Write(LogKind.Info, "watchdog: bot not running; starting it again");
+                service.StopBot();
+                service.StartBot();
+            }
         });
     }
 
@@ -124,16 +154,22 @@ public sealed class WatchService : Service
         {
             if (!IsRunning)
             {
-                // Started from the page, from boot or after an update: the permission may have gone since the owner
-                // granted it. Without it the camera would fail and retry every 30 s forever without naming the cause.
-                if (CheckSelfPermission(global::Android.Manifest.Permission.Camera) != Permission.Granted)
+                // First of all, the alarm that outlives this process (DECISIONS 012): whatever fails below, or if we die
+                // and the sticky restart fails, it starts us again.
+                WatchdogReceiver.Schedule(this);
+                // Then the foreground, before any check that may stop us: Android kills an app that stops a service it
+                // asked for as foreground without having shown the notification.
+                StartForegroundWithNotification();
+                // Restarted by Android: the permission may have gone since the owner granted it. Without it the camera
+                // would fail and retry every 30 s forever without naming the cause.
+                if (!HasCameraPermission(this))
                 {
-                    _log?.Write(LogKind.Error, "camera permission missing; the watch cannot start. Open the app and press INICIAR.");
+                    _log?.Write(LogKind.Error, CameraPermissionMissing);
+                    StopForeground(StopForegroundFlags.Remove);
                     StopSelf();
                     return StartCommandResult.NotSticky;
                 }
 
-                StartForegroundWithNotification();
                 AcquireWakeLock();
                 // The log line goes first: the page refreshes its tail when it hears RunningChanged.
                 var restarted = intent is null || flags.HasFlag(StartCommandFlags.Redelivery) || flags.HasFlag(StartCommandFlags.Retry);
@@ -147,8 +183,6 @@ public sealed class WatchService : Service
 
                 StartCapturing();
                 StartBot();
-                // The alarm that outlives this process (DECISIONS 012): if we die and the sticky restart fails, it starts us again.
-                WatchdogReceiver.Schedule(this);
                 _current = this;
                 SetRunning(true);
             }
@@ -297,11 +331,39 @@ public sealed class WatchService : Service
         }
     }
 
+    /// <summary>When the newest frame came, or when the watch started if none has; called from the bot thread.</summary>
+    private DateTimeOffset LastFrameAt()
+    {
+        lock (_frameGate)
+        {
+            return _latestFrame?.At ?? _startedAt;
+        }
+    }
+
+    /// <summary>
+    /// Starts the bot without letting it take the watch down: a fault (an unreadable file, a refused network callback)
+    /// is logged and the watchdog tries again in a few minutes.
+    /// </summary>
+    private void StartBot()
+    {
+        _botFailed = false;
+        try
+        {
+            LaunchBot();
+        }
+        catch (Exception error)
+        {
+            _log?.Write(LogKind.Error, $"telegram: bot could not start: {error.GetType().Name}: {error.Message}");
+            StopBot();
+            _botFailed = true;
+        }
+    }
+
     /// <summary>
     /// Starts the Telegram bot (phase 2) if the phone has its secrets (DECISIONS 021). Without them the watch runs as in
     /// phase 1 and says so in the log. The bot runs on its own thread and never stops the watch: a fault there is logged.
     /// </summary>
-    private void StartBot()
+    private void LaunchBot()
     {
         var path = Path.Combine(FilesDir!.AbsolutePath, TelegramSecrets.FileName);
         var secrets = File.Exists(path) ? TelegramSecrets.TryParse(File.ReadAllText(path)) : null;
@@ -311,7 +373,7 @@ public sealed class WatchService : Service
             return;
         }
 
-        var environment = new AndroidBotEnvironment(_device, () => _clock!.GetUtcNow() - _startedAt, TakePhotoAsync);
+        var environment = new AndroidBotEnvironment(_device, () => _clock!.GetUtcNow() - _startedAt, LastFrameAt, TakePhotoAsync);
         var client = new TelegramClient(new HttpClient { Timeout = Timeout.InfiniteTimeSpan }, secrets.Token);
         var runner = new BotRunner(client, secrets.ChatId, environment, new PreferencesBotMemory(), _clock!, _log!, recorder: _recorder);
         var log = _log!;
@@ -336,6 +398,7 @@ public sealed class WatchService : Service
             catch (Exception error)
             {
                 log.Write(LogKind.Error, $"telegram: bot stopped: {error.GetType().Name}: {error.Message}");
+                _botFailed = true;
             }
         });
     }

@@ -17,10 +17,10 @@ public class BotTextsTests
         var device = new DeviceStatus(87, true, 31.24, true);
         var lastBeat = new DateTimeOffset(2026, 10, 29, 8, 0, 0, TimeSpan.Zero); // 09:00 local
 
-        var text = BotTexts.Status(device, TimeSpan.FromHours(51), lastBeat, Now, Zone);
+        var text = BotTexts.Status(device, TimeSpan.FromHours(51), null, lastBeat, Now, Zone);
 
         Assert.Equal(
-            "Vigilando desde hace 2 d 3 h.\n" +
+            "Vigilando desde hace 2 d 3 h. La cámara da fotos.\n" +
             "Batería 87 %, enchufado, 31,2 °C.\n" +
             "Último latido diario: hoy a las 09:00.",
             text);
@@ -31,10 +31,10 @@ public class BotTextsTests
     {
         var device = new DeviceStatus(null, false, null, null);
 
-        var text = BotTexts.Status(device, TimeSpan.FromMinutes(12), null, Now, Zone);
+        var text = BotTexts.Status(device, TimeSpan.FromMinutes(12), null, null, Now, Zone);
 
         Assert.Equal(
-            "Vigilando desde hace 12 min.\n" +
+            "Vigilando desde hace 12 min. La cámara da fotos.\n" +
             "Batería desconocida, sin cargador.\n" +
             "Último latido diario: todavía ninguno.",
             text);
@@ -45,10 +45,37 @@ public class BotTextsTests
     {
         var device = new DeviceStatus(50, true, 30, false);
 
-        var text = BotTexts.Status(device, TimeSpan.FromHours(1), null, Now, Zone);
+        var text = BotTexts.Status(device, TimeSpan.FromHours(1), null, null, Now, Zone);
 
         Assert.EndsWith("Abre la app y pulsa EXCLUIR DE BATERÍA.", text);
     }
+
+    [Fact]
+    public void Without_frames_status_and_heartbeat_say_it_is_not_watching()
+    {
+        var device = new DeviceStatus(87, true, 31.2, true);
+        var since = Now.AddHours(-3); // 09:00 local
+
+        var status = BotTexts.Status(device, TimeSpan.FromHours(51), since, null, Now, Zone);
+        var heartbeat = BotTexts.DailyHeartbeat(device, TimeSpan.FromHours(51), since, [], [], new HeartbeatPlan(Now, false, Now), Zone);
+
+        const string expected = "Ojo: no estoy vigilando. La cámara no da fotos desde hoy a las 09:00.\n";
+        Assert.StartsWith(expected, status);
+        Assert.StartsWith("Sigo vivo.\n" + expected, heartbeat);
+        Assert.DoesNotContain("Vigilando desde", status + heartbeat);
+    }
+
+    [Fact]
+    public void Camera_lost_says_since_when_and_that_it_keeps_trying() =>
+        Assert.Equal(
+            "La cámara no da fotos desde hoy a las 11:55: ahora mismo no vigilo. Sigo intentando abrirla y te aviso si vuelve.",
+            BotTexts.CameraLost(new CameraNotice.Lost(Now.AddMinutes(-5)), Now, Zone));
+
+    [Fact]
+    public void Camera_back_says_how_long_it_did_not_watch() =>
+        Assert.Equal(
+            "La cámara vuelve a dar fotos. Estuve 1 h 20 min sin vigilar.",
+            BotTexts.CameraBack(new CameraNotice.Back(TimeSpan.FromMinutes(80))));
 
     [Theory]
     [InlineData(0, "0 min")]
@@ -79,11 +106,11 @@ public class BotTextsTests
     {
         var plan = new HeartbeatPlan(Now, false, Now);
 
-        var text = BotTexts.DailyHeartbeat(new DeviceStatus(100, true, 27.5, true), TimeSpan.FromHours(76), [], [], plan, Zone);
+        var text = BotTexts.DailyHeartbeat(new DeviceStatus(100, true, 27.5, true), TimeSpan.FromHours(76), null, [], [], plan, Zone);
 
         Assert.Equal(
             "Sigo vivo.\n" +
-            "Vigilando desde hace 3 d 4 h.\n" +
+            "Vigilando desde hace 3 d 4 h. La cámara da fotos.\n" +
             "Batería 100 %, enchufado, 27,5 °C.\n" +
             "Últimas 24 h: sin cortes de conexión ni de corriente.",
             text);
@@ -100,11 +127,11 @@ public class BotTextsTests
             new(Now.AddHours(-2), Now.AddHours(-2).AddMinutes(10), 9, "x"),
         ];
 
-        var text = BotTexts.DailyHeartbeat(new DeviceStatus(70, false, 24.0, false), TimeSpan.FromMinutes(90), outages, [], plan, Zone);
+        var text = BotTexts.DailyHeartbeat(new DeviceStatus(70, false, 24.0, false), TimeSpan.FromMinutes(90), null, outages, [], plan, Zone);
 
         Assert.Equal(
             "Sigo vivo (con retraso: a las 09:00 no pude).\n" +
-            "Vigilando desde hace 1 h 30 min.\n" +
+            "Vigilando desde hace 1 h 30 min. La cámara da fotos.\n" +
             "Batería 70 %, sin cargador, 24,0 °C.\n" +
             "Últimas 24 h: 2 cortes de conexión, 14 min en total; sin cortes de corriente.\n" +
             BotTexts.DozeWarning,
@@ -116,7 +143,7 @@ public class BotTextsTests
     {
         Outage[] outages = [new(Now.AddHours(-1), Now.AddHours(-1).AddMinutes(12), 7, "x")];
 
-        var text = BotTexts.DailyHeartbeat(new DeviceStatus(90, true, 25.0, true), TimeSpan.FromHours(30), outages, [], new HeartbeatPlan(Now, false, Now), Zone);
+        var text = BotTexts.DailyHeartbeat(new DeviceStatus(90, true, 25.0, true), TimeSpan.FromHours(30), null, outages, [], new HeartbeatPlan(Now, false, Now), Zone);
 
         Assert.Contains("Últimas 24 h: 1 corte de conexión, de 12 min; sin cortes de corriente.", text);
     }
@@ -126,7 +153,7 @@ public class BotTextsTests
     {
         PowerCut[] cuts = [new(Now.AddHours(-3), Now.AddHours(-3).AddMinutes(4))];
 
-        var text = BotTexts.DailyHeartbeat(new DeviceStatus(95, true, 25.0, true), TimeSpan.FromHours(30), [], cuts, new HeartbeatPlan(Now, false, Now), Zone);
+        var text = BotTexts.DailyHeartbeat(new DeviceStatus(95, true, 25.0, true), TimeSpan.FromHours(30), null, [], cuts, new HeartbeatPlan(Now, false, Now), Zone);
 
         Assert.Contains("Últimas 24 h: sin cortes de conexión; 1 corte de corriente, de 4 min.", text);
     }

@@ -36,6 +36,7 @@ public sealed class BotRunner
     private readonly DailyHeartbeatSchedule _schedule;
     private readonly List<Outage> _outages = [];
     private readonly PowerWatch _power = new();
+    private readonly CameraWatch _camera = new();
     private readonly Recorder? _recorder;
 
     /// <param name="recorder">Test recordings for <c>/grabar</c>; without one the bot says it cannot record.</param>
@@ -68,7 +69,7 @@ public sealed class BotRunner
         Outbox = new Outbox(client, ownerChatId, clock, log, environment.Zone);
     }
 
-    /// <summary>Where the bot's own messages wait for the network: heartbeat, outage, power and battery notices.</summary>
+    /// <summary>Where the bot's own messages wait for the network: heartbeat, outage, camera, power and battery notices.</summary>
     public Outbox Outbox { get; }
 
     /// <summary>The phone says the network is back: if the bot was waiting to retry, it retries now (DECISIONS 023).</summary>
@@ -102,7 +103,8 @@ public sealed class BotRunner
                 break;
 
             case BotDecision.SendStatus:
-                var status = BotTexts.Status(_environment.ReadDevice(), _environment.WatchingFor, _memory.LastDailyHeartbeat, _clock.GetUtcNow(), _environment.Zone);
+                var asked = _clock.GetUtcNow();
+                var status = BotTexts.Status(_environment.ReadDevice(), _environment.WatchingFor, CameraWatch.BlindSince(_environment.LastFrameAt, asked), _memory.LastDailyHeartbeat, asked, _environment.Zone);
                 await _client.SendMessageAsync(_owner, status, cancellationToken).ConfigureAwait(false);
                 break;
 
@@ -196,7 +198,7 @@ public sealed class BotRunner
     }
 
     /// <summary>
-    /// Once a minute at least: looks at the phone for power and battery notices, writes the daily heartbeat when due,
+    /// Once a minute at least: looks at the camera and the phone for notices, writes the daily heartbeat when due,
     /// and sends what waits in the outbox.
     /// </summary>
     private async Task ClockAsync(CancellationToken cancellationToken)
@@ -207,6 +209,12 @@ public sealed class BotRunner
             try
             {
                 var now = _clock.GetUtcNow();
+                var lastFrameAt = _environment.LastFrameAt;
+                if (_camera.Observe(lastFrameAt, now) is { } seen)
+                {
+                    Tell(seen, now);
+                }
+
                 var device = _environment.ReadDevice();
                 foreach (var notice in _power.Observe(device, now))
                 {
@@ -216,7 +224,7 @@ public sealed class BotRunner
                 var plan = _schedule.Plan(now, _memory.LastDailyHeartbeat);
                 if (plan.SendAt <= now)
                 {
-                    Outbox.Enqueue(BotTexts.DailyHeartbeat(device, _environment.WatchingFor, OutagesSince(now - Day), _power.CutsSince(now - Day), plan, _environment.Zone));
+                    Outbox.Enqueue(BotTexts.DailyHeartbeat(device, _environment.WatchingFor, CameraWatch.BlindSince(lastFrameAt, now), OutagesSince(now - Day), _power.CutsSince(now - Day), plan, _environment.Zone));
                     _memory.LastDailyHeartbeat = now;
                     _log.Write(LogKind.Info, plan.Late ? "telegram: daily heartbeat written (late)" : "telegram: daily heartbeat written");
                 }
@@ -260,6 +268,20 @@ public sealed class BotRunner
                 return;
             }
         }
+    }
+
+    /// <summary>Queues a camera notice for the owner and leaves a line in the log, which outlives the queue.</summary>
+    private void Tell(CameraNotice notice, DateTimeOffset now)
+    {
+        var (text, line) = notice switch
+        {
+            CameraNotice.Lost lost => (BotTexts.CameraLost(lost, now, _environment.Zone), $"camera: no frames since {lost.Since:yyyy-MM-ddTHH:mm:ssZ}; owner told"),
+            CameraNotice.Back back => (BotTexts.CameraBack(back), $"camera: frames again after {back.Silence.TotalMinutes:0} min; owner told"),
+            _ => throw new InvalidOperationException($"Unknown notice {notice.GetType().Name}"),
+        };
+
+        Outbox.Enqueue(text);
+        _log.Write(LogKind.Info, line);
     }
 
     /// <summary>Queues a power notice for the owner and leaves a line in the log, which outlives the queue.</summary>
