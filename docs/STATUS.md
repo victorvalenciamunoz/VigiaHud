@@ -91,7 +91,7 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
 
 - Fallos importantes de la revisión (2026-12-27): 15 tests nuevos (`CameraWatchTests`, textos y `BotRunnerTests`), 401 en
   verde, y solución compilada con la app y 0 avisos. En el OPPO, provocados: cámara sin fotos 6 min, apertura que no
-  contesta y bot que no arranca; se recuperó de los tres y los avisos llegaron
+  contesta, bot que no arranca y permiso de cámara quitado; aguantó los cuatro y los avisos llegaron
   (`verificacion/2026-12-27-fase3-camara-muda.md`).
 - Paso 4, comparación (2026-12-27): `personas` con los cuatro ficheros sobre las 8 grabaciones, y D-FINE-N y YOLOX con una
   foto pública conocida, para ver que estaban bien conectados. Tabla en DECISIONS 029. Sin tests nuevos: es código de
@@ -171,8 +171,8 @@ Importantes:
   cámara trasera (2026-12-27).
 - [x] `WatchService`: un fallo del bot ya no tumba la vigilancia; el vigilante se programa lo primero y lo reintenta
   (2026-12-27).
-- [ ] `WatchService`: sin permiso de cámara ya no se pide el servicio a Android. Escrito; falta verlo en el OPPO (hay que
-  quitar el permiso a mano, por `adb` no deja).
+- [x] `WatchService`: sin permiso de cámara ya no se pide el servicio a Android; el vigilante lo apunta y sigue probando
+  (2026-12-27).
 
 Medianos:
 - [ ] (S) Un `/foto` que no logra enviarse se reintenta sin fin y bloquea los comandos que van detrás (`TelegramPoller`).

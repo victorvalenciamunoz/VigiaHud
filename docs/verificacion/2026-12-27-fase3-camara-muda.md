@@ -1,8 +1,8 @@
 # Fase 3 · fallos importantes de la revisión, provocados en el OPPO (2026-12-27)
 
 La cámara no se puede congelar desde fuera, así que las dos primeras pruebas se hicieron con una versión de prueba, sin
-commit, que tiraba las fotos o callaba la respuesta de la apertura mientras existiera un fichero. La tercera, con la
-versión buena. Horas en UTC.
+commit, que tiraba las fotos o callaba la respuesta de la apertura mientras existiera un fichero. La tercera y la cuarta, con
+la versión buena. Horas en UTC.
 
 ## 1. La cámara deja de dar fotos (6 min)
 
@@ -47,7 +47,18 @@ Fichero de secretos ilegible (`chmod 000`) al arrancar, y arreglado después:
 20:01:27	info	telegram: bot started
 ```
 
+## 4. Sin permiso de cámara
+
+El autor lo quitó a mano en Ajustes (ColorOS no deja por `adb`). Android cerró la app, y el vigilante lo intentó después:
+
+```
+20:12:14	start	app opened v0.1.0
+20:12:15	error	watchdog: could not start the service: InvalidOperationException: camera permission missing; the watch cannot start. Open the app and press INICIAR.
+```
+
+La app siguió abierta, sin cierre por error, y con la siguiente alarma programada. Con INICIAR y el permiso dado de nuevo,
+la vigilancia volvió en 1 s (`20:15:48 service started`, `20:15:49 camera ready`).
+
 ## Sin probar
 
-- Sin permiso de cámara: ColorOS no deja quitarlo por `adb`.
 - Un cierre de cámara que se quede bloqueado, y que no aparezca la cámara trasera.
