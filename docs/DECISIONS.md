@@ -480,3 +480,26 @@ Formato: contexto → decisión → alternativas descartadas.
 - Alternativas: contar cada foto con movimiento (descartado: una persona que cruza daría diez "detecciones" y el número
   no diría nada al dueño); que el cooldown cuente como perdida la segunda visita (descartado: mediría el cooldown, no
   el detector); sin margen de adelanto (descartado: contaría como falsa alarma la sombra de quien sí entra).
+
+## 028 — Una sola fase para detectar personas: el movimiento despierta y un modelo decide
+- Contexto: el plan ajustaba primero el movimiento (fase 3, con umbrales, máscaras y un lote grabado en la segunda
+  residencia) y añadía después un modelo de personas (fase 4). El autor vio el fallo: un detector ajustado en una
+  habitación puede no valer al cambiar el móvil de habitación o de casa. Lo que depende del sitio es el movimiento
+  (tamaño de la persona en la imagen, cortinas, ventanas, sombras) y más aún las máscaras; un modelo entrenado con
+  imágenes de muchos lugares depende mucho menos.
+- Decisión (del autor, 2026-12-27): las fases 3 y 4 se unen en una, "Detectar personas"; la 5 conserva su número.
+  - El movimiento solo despierta al modelo, con valores fijos y sensibles, iguales en todas partes. Se mantiene por el
+    consumo y porque algo quieto que el modelo confunda con una persona normalmente no llegaría a preguntarse.
+  - Sin ajustes por habitación ni editor de máscaras. `MotionMask` se queda en Core sin usar hasta tener los números
+    del modelo; si no hace falta, se borra.
+  - El juez usa grabaciones de sitios variados y se comprueba con las que no sirvieron para elegir los valores.
+  - Al colocar el móvil, una comprobación por Telegram dice si desde ese sitio se ve a quien cruza. No ajusta nada.
+  - Sustituye en parte a la 024 (pasos 3 a 6 y el lote del juez solo en la segunda residencia) y al paso 3.3 de la 026.
+- Medido antes de decidir, con las 8 grabaciones del lote 1 (8 min, un solo sitio): con umbral 10 en vez de 20 el
+  movimiento ve 7 de 7 apariciones con poca luz (antes ninguna) y las falsas alarmas pasan de 3 a 4. Es la misma
+  grabación con la que se probó, así que solo dice que el camino es razonable.
+- Por ver: qué modelo, si reconoce a alguien en fotos tan oscuras y cuánto tarda y gasta en el OPPO. Si es muy rápido, se
+  compara con y sin movimiento y se queda lo más simple. A oscuras del todo no verá nada.
+- Alternativas: afinar el movimiento a fondo antes del modelo (descartado: lo ata a la habitación donde se ajusta);
+  recalibrar en cada sitio (descartado: exige pruebas en cada cambio); solo el modelo, sin movimiento (se decidirá con
+  la medida en el OPPO).

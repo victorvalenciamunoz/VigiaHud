@@ -1,10 +1,11 @@
 # Estado
 
-**Fase actual: 3 — Movimiento.** Ver `PLAN.md`; el plan de la fase y lo decidido con el autor, en `DECISIONS.md` 024.
+**Fase actual: 3 — Detectar personas** (une las antiguas 3 y 4 desde el 2026-12-27). Ver `PLAN.md`; lo decidido con el
+autor, en `DECISIONS.md` 024 y 028.
 
 Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa está en `docs/historia.md`.
 
-## Fase 3 — Movimiento (desde el 2026-11-04)
+## Fase 3 — Detectar personas (desde el 2026-11-04)
 
 ### Qué funciona
 
@@ -74,13 +75,14 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
 - [ ] Paso 3 — Detector y juez en el PC:
   - [x] 3.1 El detector en Core (2026-11-07).
   - [x] 3.2 El juez (avisos, cooldown, aciertos y fallos) y `juzgar`; primera tabla (2026-11-07).
-  - [ ] 3.3 `barrer` y la elección de los valores con el autor; antes, `casa-vacia`.
-  - Pregunta abierta: ¿hacen falta máscaras? Se decide con los números del juez: si las falsas alarmas salen de una
-    zona fija, sí; si son sombras repartidas o luz, se propondrá quitarlas del plan y dejarlo a la fase 4.
-- [ ] Paso 4 — Detector en el móvil: solo registro, foto guardada y recuento en el latido. CPU y batería antes y
-  después (como mucho 5,8 %/h y la app por debajo del 25 % de un núcleo).
-- [ ] Paso 5 — Editor de máscaras (el dibujo se confirma con el autor antes de programarlo).
-- [ ] Paso 6 — Juez de la fase: lote grabado en la segunda residencia después de fijar los umbrales; tabla aquí.
+  - [ ] 3.3 Valores fijos y sensibles para el movimiento, que solo despierta al modelo; sin `barrer` a fondo ni máscaras
+    (DECISIONS 028).
+- [ ] Paso 4 — El modelo de personas en el PC: comparar opciones, elegir con el autor y pasarlo por las grabaciones.
+- [ ] Paso 5 — El modelo en el OPPO: cuánto tarda y cuánto gasta. El límite era 5,8 %/h y la app por debajo del 25 % de
+  un núcleo (DECISIONS 024); con esa medida se revisa y se decide si el movimiento hace falta.
+- [ ] Paso 6 — En la vigilancia: movimiento, modelo y cooldown; primero solo registro y foto guardada, después el aviso.
+- [ ] Paso 7 — Comprobación al colocar el móvil, pedida por Telegram.
+- [ ] Paso 8 — Juez de la fase: grabaciones de sitios que no se usaron para elegir los valores; tabla aquí.
 
 ### Cómo se validó
 
