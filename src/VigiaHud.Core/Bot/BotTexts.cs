@@ -203,7 +203,9 @@ public static class BotTexts
         ArgumentNullException.ThrowIfNull(result);
         return result switch
         {
-            { Seen: > 0 } => $"Te he visto en {(result.Looked == 1 ? "la única foto" : $"{result.Seen} de las {result.Looked} fotos")} que he mirado. Desde aquí, y con esta luz, puedo avisarte.",
+            // Not "out of the photos looked at": in many of those the owner is no longer in view, and it reads as misses.
+            { Seen: > 1 } => $"Te he visto en {result.Seen} fotos. Desde aquí, y con esta luz, puedo avisarte.",
+            { Seen: 1 } => "Te he visto, pero solo en una foto. Desde aquí, y con esta luz, puedo avisarte, aunque con poco margen. Repite con /probar y, si vuelve a salir una sola, prueba a mover el móvil para que se vea más trozo de la habitación.",
             { Moved: true } => "Algo se ha movido, pero no he reconocido a nadie: desde aquí no te avisaría. Si la foto está oscura, hace falta más luz; si la persona sale muy pequeña o cortada, cambia el móvil de sitio. Después repite con /probar.",
             _ => "No se ha movido nada. Mira en la foto si la cámara apunta a donde has cruzado y repite con /probar.",
         };

@@ -116,13 +116,13 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
     buenos el texto y el tamaño de la foto.
 - [ ] Paso 7 — Comprobación al colocar el móvil, pedida por Telegram:
   - [x] 7.1 `/probar`, en el código (2026-12-28, DECISIONS 036).
-  - [ ] 7.2 En el OPPO, junto con el 6.3: probar en un sitio bueno y en uno malo, y que el autor diga si se entiende.
+  - [ ] 7.2 En el OPPO: probado en un sitio bueno (2026-12-28); falta en uno malo, con el mensaje nuevo.
 - [ ] Paso 8 — Juez de la fase: grabaciones de sitios que no se usaron para elegir los valores; tabla aquí.
 
 ### Cómo se validó
 
-- Paso 7.1 (2026-12-28): 15 tests nuevos (`PlacementCheckTests`, `BotRunnerTests`, textos), 489 en verde, solución con 0
-  avisos. Sin probar todavía en el móvil.
+- Paso 7 (2026-12-28): 16 tests nuevos (`PlacementCheckTests`, `BotRunnerTests`, textos), 490 en verde, solución con 0
+  avisos. En el OPPO, en un sitio bueno: 1 foto con el autor (84 %) de 8 miradas, sin aviso normal; tras verlo, mensaje más claro.
 - Paso 6, registro, aviso y armado (2026-12-28): 23 tests nuevos (`SightingKeeperTests`, `PersonScanTests`, `OutboxTests`,
   `BotRunnerTests`, textos), 474 en verde, solución con 0 avisos. En el OPPO: armado, visto al 85 % y avisado en menos
   de 1 s; desarmado, visto al 81 %, foto guardada y `disarmed; owner not told`. Dos cruces con 2 min entre ellos, un solo aviso.

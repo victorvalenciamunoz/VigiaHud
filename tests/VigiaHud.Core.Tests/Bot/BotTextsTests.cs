@@ -60,7 +60,8 @@ public class BotTextsTests
     }
 
     [Theory]
-    [InlineData(12, 4, true, "Te he visto en 4 de las 12 fotos que he mirado. Desde aquí, y con esta luz, puedo avisarte.")]
+    [InlineData(12, 4, true, "Te he visto en 4 fotos. Desde aquí, y con esta luz, puedo avisarte.")]
+    [InlineData(8, 1, true, "Te he visto, pero solo en una foto. Desde aquí, y con esta luz, puedo avisarte, aunque con poco margen.")]
     [InlineData(12, 0, true, "Algo se ha movido, pero no he reconocido a nadie: desde aquí no te avisaría.")]
     [InlineData(1, 0, false, "No se ha movido nada.")]
     public void A_check_says_whether_the_owner_would_be_told_from_there(int looked, int seen, bool moved, string start) =>

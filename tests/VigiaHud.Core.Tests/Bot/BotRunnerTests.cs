@@ -140,7 +140,7 @@ public sealed class BotRunnerTests : IAsyncDisposable
         await SentAsync(2);
 
         Assert.Equal("Cruza ahora por delante de la cámara, como lo haría alguien que entra. En 1 min te digo si te he visto.", _telegram.Sent[0].Text);
-        Assert.Equal("[foto] Te he visto en la única foto que he mirado. Desde aquí, y con esta luz, puedo avisarte.", _telegram.Sent[1].Text);
+        Assert.Equal("[foto] Te he visto, pero solo en una foto. Desde aquí, y con esta luz, puedo avisarte, aunque con poco margen. Repite con /probar y, si vuelve a salir una sola, prueba a mover el móvil para que se vea más trozo de la habitación.", _telegram.Sent[1].Text);
         Assert.Contains(_log.Lines, l => l.Message == "check: looked=1 seen=1 moved=yes");
     }
 

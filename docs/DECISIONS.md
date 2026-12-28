@@ -650,12 +650,14 @@ Formato: contexto → decisión → alternativas descartadas.
 - Contexto: la 028 pide que, al colocar el móvil, una prueba por Telegram diga si desde ahí se ve a quien cruza, sin ajustar
   nada.
 - Cómo: `/probar` pide cruzar por delante y, pasado **un minuto**, contesta con la foto en la que el modelo ha estado más
-  seguro y uno de tres resultados: te he visto (y en cuántas fotos), algo se ha movido pero no he reconocido a nadie, o no se
-  ha movido nada. Los dos últimos dicen qué mirar.
+  seguro y uno de tres resultados: te he visto (con una sola foto avisa de que hay poco margen y pide repetir),
+  algo se ha movido pero no he reconocido a nadie, o no se ha movido nada. Los dos últimos dicen qué mirar.
   - Las fotos pasan por el mismo camino que los avisos, movimiento y modelo: mirar todas daría por bueno un sitio donde el
     movimiento no salta.
   - Quien aparece durante la prueba no genera aviso, y vale igual armado o desarmado. Pedirla otra vez empieza de nuevo.
   - La respuesta habla de "esta luz": de noche el modelo no reconoce a nadie, y una prueba de día no lo dice.
+- Cambio tras la primera prueba en el OPPO (aprobado por el autor, 2026-12-28): decía "en 1 de las 8 fotos que he mirado", que
+  parece un fallo en 7 cuando en muchas ya no hay nadie delante, y daba la misma seguridad con una foto que con seis.
 - Límite: si durante ese minuto entra otra persona, no hay aviso.
 - Alternativas: contestar en cuanto vea a alguien (descartado: no diría en cuántas fotos, que distingue un sitio bueno de uno
   por los pelos); `/foto` a secas (descartado: enseña la habitación, no si el móvil reconocería a alguien).
