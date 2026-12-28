@@ -55,6 +55,7 @@ Objetivo: saber si hay alguien, en cualquier habitación, sin ajustar nada al ca
 **Juez:** secuencias etiquetadas (con y sin persona, cambios de luz, sombras) de varias habitaciones, alturas y luces.
 Los valores se eligen con unas y se comprueban con otras de sitios que no se hayan usado para elegir. Tabla de falsas
 alarmas y detecciones perdidas en STATUS.md, solo con movimiento y con el modelo.
+Además, el móvil armado varios días en la casa vacía, contando los avisos falsos (DECISIONS 037).
 
 ## Fase 5 — Ráfagas y detalles
 

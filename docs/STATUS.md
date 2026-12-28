@@ -82,12 +82,9 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
     5,3 %/h.
   - [x] 1.2 En el móvil: el grabador en el servicio de vigilancia, el script que trae las grabaciones al PC y la
     prueba de 1 min con su tamaño y su CPU.
-- [ ] Paso 2 — Mirar y etiquetar las grabaciones:
+- [x] Paso 2 — Mirar y etiquetar las grabaciones:
   - [x] La consola con `info` y `hoja`, y el formato de las etiquetas (2026-11-04).
-  - [ ] El autor graba y etiqueta el lote 1 (`docs/secuencias.md`). Hechas y etiquetadas: `vacia-1`, `persona-cruza`,
-    `persona-quieta`, `persona-lenta`, `persona-hacia`, `cortina`, `luz-techo` y `persona-poca-luz`. Faltan
-    `persona-lejos`, `persona-noche`, `sol` y `casa-vacia` (con el móvil enchufado); `tele-reflejo`, opcional. Fuera
-    `tele` y `luz-lampara`: la cámara no verá una tele y no hay lámpara.
+  - [x] Lote 1 completo con las 8 grabaciones que hay; las que faltaban salen del plan (2026-12-28, DECISIONS 037).
 - [x] Paso 3 — Detector y juez en el PC:
   - [x] 3.1 El detector en Core (2026-11-07).
   - [x] 3.2 El juez (avisos, cooldown, aciertos y fallos) y `juzgar`; primera tabla (2026-11-07).
@@ -117,7 +114,10 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
 - [x] Paso 7 — Comprobación al colocar el móvil, pedida por Telegram:
   - [x] 7.1 `/probar`, en el código (2026-12-28, DECISIONS 036).
   - [x] 7.2 En el OPPO (2026-12-28): en un sitio bueno dice que sí y en uno malo que no.
-- [ ] Paso 8 — Juez de la fase: grabaciones de sitios que no se usaron para elegir los valores; tabla aquí.
+- [ ] Paso 8 — Juez de la fase (DECISIONS 037); tabla aquí:
+  - [ ] El autor decide cuántos días y cuántos fallos y falsas alarmas se aceptan, antes de ver los resultados.
+  - [ ] El autor graba y etiqueta 2 o 3 grabaciones de 2-3 min en otros sitios (`docs/secuencias.md`).
+  - [ ] El móvil armado varios días en la casa vacía, contando los avisos falsos.
 
 **Para seguir (2026-12-28):** lo siguiente que no depende del autor son los fallos pequeños de la revisión (más abajo). El OPPO
 tiene instalada en Release la versión de `fa3ef52`; se actualiza solo con `adb install -r` (`MOVIL.md`, 6 y 7).

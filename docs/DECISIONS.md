@@ -663,3 +663,17 @@ Formato: contexto → decisión → alternativas descartadas.
 - Límite: si durante ese minuto entra otra persona, no hay aviso.
 - Alternativas: contestar en cuanto vea a alguien (descartado: no diría en cuántas fotos, que distingue un sitio bueno de uno
   por los pelos); `/foto` a secas (descartado: enseña la habitación, no si el móvil reconocería a alguien).
+
+## 037 — El juez de la fase: pocas grabaciones de otros sitios y varios días armado
+- Contexto: faltaban por grabar `persona-lejos`, `persona-noche`, `sol` y `casa-vacia`, pedidas en la 024 para ajustar el
+  movimiento a la habitación. Desde la 028 decide el modelo. El autor preguntó si seguían haciendo falta.
+- Decisión (del autor, 2026-12-28):
+  - Las cuatro salen del plan y el lote 1 se da por completo. De noche ya se sabe que no ve (0 de 7 visitas con poca luz);
+    las sombras solo despiertan al modelo, y ni la cortina ni la luz del techo lo engañaron; una noche vacía son fotos negras.
+  - El juez tiene dos partes: **2 o 3 grabaciones de 2-3 min en otros sitios**, con gente cerca, lejos y quieta y un trozo sin
+    nadie (`secuencias.md`), y **el móvil armado varios días en la casa vacía**, contando los avisos falsos.
+- Por decidir, antes de ver los resultados: cuántos días, y cuántos fallos y falsas alarmas se aceptan.
+- Límites: los días armado cuentan falsas alarmas, no a quién se le escapa; eso solo lo miden las grabaciones, que son pocas
+  y darán una idea, no un porcentaje fino. El sol no se ha probado por separado. La noche queda para la fase 5.
+- Alternativas: grabar las cuatro (descartado: horas de grabación y etiquetado para preguntas ya contestadas o que los días
+  armado contestan mejor).
