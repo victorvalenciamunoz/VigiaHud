@@ -62,9 +62,11 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
   derecha (`RgbImage`, que sabe girarse) y dice de 0 a 1 cuánto de seguro está de que hay alguien. El motor va
   detrás de `INeuralNetwork`; `OnnxNetwork` (`src/Onnx`) es el mismo en la consola y en la app. `personas yolox_nano` lo
   pasa por las grabaciones etiquetadas.
-- En el móvil (DECISIONS 032): si está `files/models/yolox_nano.onnx`, `PersonScan` mira una foto cada 2 s y deja una línea
-  `people:` por minuto (fotos, tiempos y lo más seguro que ha estado). De momento solo apunta. El modelo sigue fuera del
-  repo y se copia a mano (`MOVIL.md`, 6).
+- En el móvil (DECISIONS 032): si está `files/models/yolox_nano.onnx`, `PersonScan` recibe una foto cada 2 s y deja una
+  línea `people:` por minuto: miradas (`photos`), sin nada que se mueva (`quiet`), tiempos y lo más seguro que ha estado. De
+  momento solo apunta. El modelo sigue fuera del repo y se copia a mano (`MOVIL.md`, 6).
+- El movimiento despierta al modelo (DECISIONS 033): `LookGate` elige las fotos en las que algo ha cambiado desde la anterior
+  y una por minuto aunque nada se mueva. `personas yolox_nano --cada 2 --movimiento si` lo prueba con las grabaciones.
 
 ### Qué falta
 
@@ -79,11 +81,11 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
     `persona-quieta`, `persona-lenta`, `persona-hacia`, `cortina`, `luz-techo` y `persona-poca-luz`. Faltan
     `persona-lejos`, `persona-noche`, `sol` y `casa-vacia` (con el móvil enchufado); `tele-reflejo`, opcional. Fuera
     `tele` y `luz-lampara`: la cámara no verá una tele y no hay lámpara.
-- [ ] Paso 3 — Detector y juez en el PC:
+- [x] Paso 3 — Detector y juez en el PC:
   - [x] 3.1 El detector en Core (2026-11-07).
   - [x] 3.2 El juez (avisos, cooldown, aciertos y fallos) y `juzgar`; primera tabla (2026-11-07).
-  - [ ] 3.3 Valores fijos y sensibles para el movimiento, que solo despierta al modelo; sin `barrer` a fondo ni máscaras
-    (DECISIONS 028).
+  - [x] 3.3 Valores fijos y sensibles para el movimiento, que solo despierta al modelo; sin `barrer` a fondo ni máscaras
+    (DECISIONS 028): umbral 10, área 0,5 %, una foto (2026-12-28, DECISIONS 033).
 - [x] Paso 4 — El modelo de personas en el PC (DECISIONS 029):
   - [x] Comparar opciones y pasar D-FINE-N y YOLOX (Nano y Tiny) por las 8 grabaciones con `personas` (2026-12-27).
   - [x] El autor elige YOLOX-Nano (2026-12-27).
@@ -94,14 +96,19 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
   - [x] Batería con el modelo cada 2 s (2026-12-28): 7,6 %/h, por encima del límite; la app, al 38 % de un núcleo.
   - [x] Ve a alguien en el móvil (2026-12-28): 95 % al cruzar el autor. En la medida de batería, 1-3 %
     casi siempre y 69-91 % en 6 minutos sueltos: falta saber si pasó alguien o son falsas alarmas.
-  - [ ] Batería sin mirar fotos, en las mismas condiciones: la referencia de 5,3 %/h es de otra versión y de noche.
-  - [ ] Decidir con eso si el movimiento va delante del modelo y qué límite de CPU queda.
+  - [x] El autor decide: movimiento delante, con una foto de repaso cada minuto (2026-12-28, DECISIONS 033). La app baja al
+    18-21 % de un núcleo, dentro del límite.
+  - [ ] Batería con el movimiento delante, en las mismas condiciones que la de 7,6 %/h.
+  - [ ] En su sitio y con luz: cruzar por delante y ver que despierta al modelo, y cuántas fotos mira en una habitación vacía.
 - [ ] Paso 6 — En la vigilancia: movimiento, modelo y cooldown; primero solo registro y foto guardada, después el aviso.
 - [ ] Paso 7 — Comprobación al colocar el móvil, pedida por Telegram.
 - [ ] Paso 8 — Juez de la fase: grabaciones de sitios que no se usaron para elegir los valores; tabla aquí.
 
 ### Cómo se validó
 
+- Paso 5, movimiento delante (2026-12-28): 7 tests nuevos (`LookGateTests`, `PersonScanTests`), 451 en verde, solución con 0
+  avisos. En las grabaciones, a una foto cada 2 s, ve las mismas visitas y fotos que mirándolas todas; en la vacía mira 1 de
+  30. Instalado en el OPPO por wifi sin perder datos: 1 foto mirada y 29 quietas por minuto, con el objetivo tapado.
 - Paso 5, batería (2026-12-28): 2 h 30 min desenchufado con la pantalla apagada, del 55 al 36 %; 150 minutos seguidos sin
   una foto saltada ni fallida. Leída por wifi cada media hora y comprobada con los latidos del registro. Sin código nuevo.
 - Paso 5, tiempo y CPU (2026-12-28): 11 tests nuevos (`PersonScanTests` y colores de la cámara), 444 en verde, solución con 0

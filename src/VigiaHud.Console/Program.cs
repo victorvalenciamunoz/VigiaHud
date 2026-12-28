@@ -37,8 +37,9 @@ static int Usage(TextWriter error)
                 (área, luz y aprendizaje en %; cada, cooldown y adelanto en segundos)
 
           personas <modelo>     pasa un modelo de personas (YOLOX) por las fotos de las grabaciones etiquetadas
-                [--seguro 50] [--girar 0|90|180|270]
-                (seguro en %; sin --girar, como si el móvil estuviera de pie)
+                [--seguro 50] [--girar 0|90|180|270] [--movimiento si|no] [--cada 1]
+                (seguro en %; sin --girar, como si el móvil estuviera de pie; con movimiento, solo mira las fotos en las
+                que algo se mueve y una por minuto, como el móvil, que tiene una cada 2 s)
                 <modelo> es el fichero .onnx o su nombre en %USERPROFILE%\.vigiahud\modelos (por ejemplo yolox_nano)
 
           --carpeta <ruta>      dónde están las grabaciones (por defecto %USERPROFILE%\.vigiahud\secuencias)

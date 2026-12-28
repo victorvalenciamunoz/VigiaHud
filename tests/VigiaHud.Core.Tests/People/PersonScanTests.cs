@@ -1,7 +1,9 @@
 using Microsoft.Extensions.Time.Testing;
 using VigiaHud.Core.Logging;
+using VigiaHud.Core.Motion;
 using VigiaHud.Core.People;
 using VigiaHud.Core.Tests.Support;
+using static VigiaHud.Core.Tests.Support.SyntheticFrames;
 
 namespace VigiaHud.Core.Tests.People;
 
@@ -12,6 +14,7 @@ public sealed class PersonScanTests : IDisposable
     private readonly MemoryLog _log = new();
     private readonly FakeNetwork _network;
     private readonly PersonScan _scan;
+    private int _offered;
 
     public PersonScanTests()
     {
@@ -34,7 +37,7 @@ public sealed class PersonScanTests : IDisposable
         _clock.Advance(TimeSpan.FromMinutes(1));
         Look(tookMs: 200, sure: 0.1f);
 
-        Assert.Equal([(LogKind.Info, "people: photos=3 skipped=0 failed=0 mean=200ms max=300ms surest=81%")], _log.Lines);
+        Assert.Equal([(LogKind.Info, "people: photos=3 quiet=0 skipped=0 failed=0 mean=200ms max=300ms surest=81%")], _log.Lines);
     }
 
     [Fact]
@@ -45,15 +48,15 @@ public sealed class PersonScanTests : IDisposable
         _clock.Advance(TimeSpan.FromMinutes(1));
         Look(tookMs: 100, sure: 0.1f);
 
-        Assert.Equal("people: photos=1 skipped=0 failed=0 mean=100ms max=100ms surest=10%", _log.Lines[1].Message);
+        Assert.Equal("people: photos=1 quiet=0 skipped=0 failed=0 mean=100ms max=100ms surest=10%", _log.Lines[1].Message);
     }
 
     [Fact]
     public void A_photo_that_comes_during_another_is_skipped_and_the_caller_never_waits()
     {
         _network.Go.Reset();
-        Assert.True(_scan.Offer(Picture));
-        Assert.False(_scan.Offer(Picture));
+        Assert.True(_scan.Offer(Moving, Picture));
+        Assert.False(_scan.Offer(Moving, Picture));
         Assert.False(_scan.IsIdle);
         _network.Go.Set();
         WaitIdle();
@@ -61,7 +64,7 @@ public sealed class PersonScanTests : IDisposable
         _clock.Advance(TimeSpan.FromMinutes(1));
         Look(tookMs: 0, sure: 0);
 
-        Assert.StartsWith("people: photos=2 skipped=1 failed=0", _log.Lines[0].Message);
+        Assert.StartsWith("people: photos=2 quiet=0 skipped=1 failed=0", _log.Lines[0].Message);
     }
 
     [Fact]
@@ -75,9 +78,37 @@ public sealed class PersonScanTests : IDisposable
         Assert.Equal(
             [
                 (LogKind.Error, "people: photo not looked at: InvalidOperationException: boom"),
-                (LogKind.Info, "people: photos=1 skipped=0 failed=2 mean=100ms max=100ms surest=50%"),
+                (LogKind.Info, "people: photos=1 quiet=0 skipped=0 failed=2 mean=100ms max=100ms surest=50%"),
             ],
             _log.Lines);
+    }
+
+    [Fact]
+    public void A_photo_with_nothing_moving_is_counted_but_never_made_nor_shown_to_the_model()
+    {
+        _network.Sure = 0.9f;
+        OfferStill(Picture); // the first one is always looked at
+        OfferStill(() => throw new InvalidOperationException("not to be made"));
+        _clock.Advance(TimeSpan.FromSeconds(59));
+        OfferStill(() => throw new InvalidOperationException("not to be made"));
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        OfferStill(Picture); // a minute without a look
+
+        Assert.Equal([(LogKind.Info, "people: photos=2 quiet=2 skipped=0 failed=0 mean=0ms max=0ms surest=90%")], _log.Lines);
+    }
+
+    [Fact]
+    public void The_line_comes_even_if_the_model_does_not_look()
+    {
+        OfferStill(Picture);
+        _clock.Advance(TimeSpan.FromSeconds(30));
+        Look(tookMs: 0, sure: 0.2f);
+        Look(tookMs: 0, sure: 0.2f);
+        OfferStill(Picture);
+        _clock.Advance(TimeSpan.FromSeconds(30));
+        OfferStill(() => throw new InvalidOperationException("not to be made"));
+
+        Assert.StartsWith("people: photos=4 quiet=1 skipped=0 failed=0", Assert.Single(_log.Lines).Message);
     }
 
     [Fact]
@@ -85,7 +116,7 @@ public sealed class PersonScanTests : IDisposable
     {
         _scan.Dispose();
 
-        Assert.False(_scan.Offer(Picture));
+        Assert.False(_scan.Offer(Moving, Picture));
         Assert.True(_scan.IsIdle);
     }
 
@@ -95,11 +126,20 @@ public sealed class PersonScanTests : IDisposable
         Offer(Picture);
     }
 
-    private void Offer(Func<RgbImage> picture)
+    private void OfferStill(Func<RgbImage> picture)
     {
-        Assert.True(_scan.Offer(picture));
+        Assert.True(_scan.Offer(() => Wall(seed: 1), picture));
         WaitIdle();
     }
+
+    private void Offer(Func<RgbImage> picture)
+    {
+        Assert.True(_scan.Offer(Moving, picture));
+        WaitIdle();
+    }
+
+    /// <summary>A photo unlike the one before: a square that jumps from side to side.</summary>
+    private LumaImage Moving() => Wall(seed: 1, square: (_offered++ % 2 == 0 ? 20 : 80, 40));
 
     private void WaitIdle() => Assert.True(SpinWait.SpinUntil(() => _scan.IsIdle, TimeSpan.FromSeconds(5)));
 

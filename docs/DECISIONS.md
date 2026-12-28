@@ -591,3 +591,29 @@ Formato: contexto → decisión → alternativas descartadas.
 - Alternativas: la 1.32.0 con la telemetría apagada (`ORT_DISABLE_TELEMETRY` y quitar el componente: depende de que nadie
   cambie el nombre de un ajuste); compilar ONNX Runtime sin ella (horas de compilación y mantenerlo); XNNPACK, su motor
   para móviles (15 % más rápido, sin ahorro claro de CPU y con una pieza más).
+
+## 033 — El movimiento elige qué fotos mira el modelo, con una de repaso cada minuto
+- Contexto: mirando una foto cada 2 s el OPPO gasta un 7,6 % de batería por hora y la app un 38 % de un núcleo (032), por
+  encima de los límites de la 024. La 028 dejaba esta decisión para cuando hubiera medidas.
+- Decisión (del autor, 2026-12-28): el modelo solo mira las fotos en las que algo se mueve y **una cada minuto** aunque
+  nada se mueva: si el movimiento no salta con alguien, el retraso es de un minuto como mucho.
+- Valores del movimiento, iguales en todas partes: **umbral 10, área 0,5 % y una sola foto**. Un cambio de luz también
+  despierta: quien entra puede encenderla. Probados con las 8 grabaciones a una foto cada 2 s, empezando en la primera y en
+  la segunda:
+
+  | Umbral (área 0,5 %) | Fotos con alguien vistas, con luz | Visitas que despiertan, con poca luz | Fotos sin nadie miradas |
+  |---|---|---|---|
+  | Sin movimiento delante | 37 de 44 | 10 de 10 | 100 % |
+  | 6 | 37 de 44 | 10 de 10 | 38 % |
+  | **10** | 37 de 44 | 10 de 10 | 35 % |
+  | 15 | 37 de 44 | 7 de 10 | 32 % |
+  | 20 | 34 de 44 | 6 de 10 | 29 % |
+
+  El 35 % viene de grabaciones con cortina, luz y gente entrando; en la vacía es el 3 %, solo el repaso. Son las mismas
+  grabaciones con las que se eligió, de un solo sitio: el paso 8 lo comprueba con otras.
+- Cómo: `LookGate` (Core) es el mismo en la consola y en el móvil. `PersonScan` lo consulta fuera del hilo de la cámara, y la
+  foto en color solo se prepara si se va a mirar.
+- Medido en el OPPO: la app baja del 33-35 % al 18-21 % de un núcleo. Falta la batería.
+- Alternativas: mirar una foto cada 4-5 s sin movimiento (descartado: gasta siempre y puede perder a quien cruza rápido);
+  seguir cada 2 s (descartado: unas 13 h sin luz); seguir mirando 4 o 10 s después del último movimiento (descartado: no
+  añadió ninguna foto con alguien y sube las fotos sin nadie miradas del 35 al 45-56 %).

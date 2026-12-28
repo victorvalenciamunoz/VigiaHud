@@ -1,12 +1,14 @@
 using System.Globalization;
 using VigiaHud.Core.Logging;
+using VigiaHud.Core.Motion;
 
 namespace VigiaHud.Core.People;
 
 /// <summary>
-/// Passes the watch's photos through the person model, one at a time and away from the camera's thread, and leaves a
-/// line in the log every so often: how many photos, how long each took and the surest one. Only numbers for now: what
-/// the watch does about it is step 6. It can never hold the watch back: a photo that comes while another is being looked
+/// Passes the watch's photos through the person model, one at a time and away from the camera's thread: those with
+/// motion and one a minute in any case (<see cref="LookGate"/>). It leaves a line in the log every so often: how many
+/// photos were looked at, how many had nothing moving, how long each look took and the surest one. Only numbers for
+/// now: what the watch does about it is step 6. It can never hold the watch back: a photo that comes while another is being looked
 /// at is skipped, and a fault is counted and logged.
 /// </summary>
 public sealed class PersonScan : IDisposable
@@ -20,12 +22,17 @@ public sealed class PersonScan : IDisposable
     private readonly TimeProvider _clock;
     private readonly IWatchLog _log;
     private readonly TimeSpan _reportInterval;
+
+    /// <summary>Only used by the look under way, and there is one at a time.</summary>
+    private readonly LookGate _wake = new();
+
     private readonly object _gate = new();
     private Task _look = Task.CompletedTask;
     private bool _stopped;
 
     private DateTimeOffset _reportFrom;
     private int _photos;
+    private int _quiet;
     private int _skipped;
     private int _failed;
     private TimeSpan _total;
@@ -51,10 +58,12 @@ public sealed class PersonScan : IDisposable
     }
 
     /// <summary>A photo to look at, if nothing else is being looked at. Returns at once.</summary>
-    /// <param name="picture">Makes the picture, upright; called on the looking thread, so it may take its time.</param>
-    /// <returns>Whether it will be looked at.</returns>
-    public bool Offer(Func<RgbImage> picture)
+    /// <param name="grey">Makes the small grey picture the motion is told from; called on the looking thread.</param>
+    /// <param name="picture">Makes the picture, upright; called on the looking thread too, and only if the model is to look.</param>
+    /// <returns>Whether it was taken; what comes during another look is not.</returns>
+    public bool Offer(Func<LumaImage> grey, Func<RgbImage> picture)
     {
+        ArgumentNullException.ThrowIfNull(grey);
         ArgumentNullException.ThrowIfNull(picture);
         lock (_gate)
         {
@@ -69,7 +78,7 @@ public sealed class PersonScan : IDisposable
                 return false;
             }
 
-            _look = Task.Run(() => Look(picture));
+            _look = Task.Run(() => Look(grey, picture));
             return true;
         }
     }
@@ -87,21 +96,25 @@ public sealed class PersonScan : IDisposable
         look.Wait(StopWait);
     }
 
-    private void Look(Func<RgbImage> picture)
+    private void Look(Func<LumaImage> grey, Func<RgbImage> picture)
     {
-        var started = _clock.GetTimestamp();
+        var took = TimeSpan.Zero;
         float? score = null;
         string? fault = null;
         try
         {
-            score = _detector.Score(picture());
+            if (_wake.Observe(grey(), _clock.GetUtcNow()) != LookReason.None)
+            {
+                var started = _clock.GetTimestamp();
+                score = _detector.Score(picture());
+                took = _clock.GetElapsedTime(started);
+            }
         }
         catch (Exception error)
         {
             fault = $"{error.GetType().Name}: {error.Message}";
         }
 
-        var took = _clock.GetElapsedTime(started);
         string? report = null;
         lock (_gate)
         {
@@ -111,6 +124,10 @@ public sealed class PersonScan : IDisposable
                 _total += took;
                 _longest = took > _longest ? took : _longest;
                 _surest = Math.Max(_surest, sure);
+            }
+            else if (fault is null)
+            {
+                _quiet++;
             }
             else if (_failed++ > 0)
             {
@@ -123,7 +140,7 @@ public sealed class PersonScan : IDisposable
             {
                 report = Report();
                 _reportFrom = now;
-                (_photos, _skipped, _failed, _total, _longest, _surest) = (0, 0, 0, TimeSpan.Zero, TimeSpan.Zero, 0);
+                (_photos, _quiet, _skipped, _failed, _total, _longest, _surest) = (0, 0, 0, 0, TimeSpan.Zero, TimeSpan.Zero, 0);
             }
         }
 
@@ -139,5 +156,5 @@ public sealed class PersonScan : IDisposable
     }
 
     private string Report() => string.Create(CultureInfo.InvariantCulture,
-        $"people: photos={_photos} skipped={_skipped} failed={_failed} mean={(_photos > 0 ? _total.TotalMilliseconds / _photos : 0):0}ms max={_longest.TotalMilliseconds:0}ms surest={_surest * 100:0}%");
+        $"people: photos={_photos} quiet={_quiet} skipped={_skipped} failed={_failed} mean={(_photos > 0 ? _total.TotalMilliseconds / _photos : 0):0}ms max={_longest.TotalMilliseconds:0}ms surest={_surest * 100:0}%");
 }

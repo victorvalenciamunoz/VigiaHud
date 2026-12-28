@@ -64,6 +64,23 @@ Al cruzar el autor por delante, con luz, `surest` marcó 95 % en ese minuto y 76
 En los 149 minutos de la medida con el móvil ya quieto, `surest` se quedó en 1-3 % en 143 y subió a 69-91 % en 6 sueltos. La app aún no
 guarda la foto que lo provoca, así que el registro no dice si pasó alguien o son falsas alarmas.
 
+## Con el movimiento delante
+
+Versión nueva (DECISIONS 033): el modelo mira las fotos en las que algo se mueve y una por minuto. Móvil enchufado, pantalla
+encendida y fotos casi negras (1 KB), como en la primera tabla de CPU. Seis ventanas de 30 s:
+
+| | App | Proveedor de cámara | `cameraserver` |
+|---|---|---|---|
+| Mirando todas | 33-35 | 109-113 | 10-11 |
+| **Con el movimiento delante** | **18-21** | 100-113 | 9-10 |
+
+```
+12:14:16	info	people: photos=1 quiet=29 skipped=0 failed=0 mean=291ms max=291ms surest=0%
+12:15:16	info	people: photos=1 quiet=29 skipped=0 failed=0 mean=299ms max=299ms surest=0%
+```
+
+Con el objetivo tapado casi nada puede moverse: falta verlo en su sitio, con luz y con alguien cruzando, y medir la batería.
+
 ## Incidente
 
 La primera instalación de la versión definitiva se hizo con `dotnet build -c Release -t:Install`, que **desinstala antes la

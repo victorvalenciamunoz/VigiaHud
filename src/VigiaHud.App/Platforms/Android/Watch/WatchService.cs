@@ -7,6 +7,7 @@ using VigiaHud.App.Platforms.Android.Bot;
 using VigiaHud.Core.Bot;
 using VigiaHud.Core.Device;
 using VigiaHud.Core.Logging;
+using VigiaHud.Core.Motion;
 using VigiaHud.Core.People;
 using VigiaHud.Core.Recording;
 using VigiaHud.Core.Telegram;
@@ -345,10 +346,10 @@ public sealed class WatchService : Service
         }
     }
 
-    private void OnFrame(byte[] jpeg, Func<RgbImage> picture)
+    private void OnFrame(byte[] jpeg, Func<LumaImage> grey, Func<RgbImage> picture)
     {
         // On the camera's thread: Offer only hands the photo over.
-        _people?.Offer(() => picture().Turn(_uprightTurn));
+        _people?.Offer(grey, () => picture().Turn(_uprightTurn));
         _main.Post(() => OnFrame(jpeg));
     }
 
