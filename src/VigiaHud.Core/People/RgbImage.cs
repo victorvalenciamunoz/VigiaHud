@@ -28,6 +28,43 @@ public sealed class RgbImage
     public byte[] Pixels { get; }
 
     /// <summary>
+    /// From the three planes a camera gives (Android's YUV_420_888): brightness for every pixel and two colours for every
+    /// block of 2x2, each plane with its own distance between rows and between pixels. The same sums as a JPEG, so the
+    /// model sees on the phone the colours it saw in the recordings. The last row of a plane may come without padding.
+    /// </summary>
+    public static RgbImage FromYuv(
+        int width, int height,
+        ReadOnlySpan<byte> y, int yRowStride,
+        ReadOnlySpan<byte> u, int uRowStride, int uPixelStride,
+        ReadOnlySpan<byte> v, int vRowStride, int vPixelStride)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+        var pixels = new byte[width * height * 3];
+        var to = 0;
+        for (var row = 0; row < height; row++)
+        {
+            var light = y.Slice(row * yRowStride, width);
+            var uRow = u[(row / 2 * uRowStride)..];
+            var vRow = v[(row / 2 * vRowStride)..];
+            for (var x = 0; x < width; x++)
+            {
+                // Whole numbers, with 16 bits for the decimals: 1.402, 0.344136, 0.714136 and 1.772.
+                var l = (light[x] << 16) + 32768;
+                var blue = uRow[x / 2 * uPixelStride] - 128;
+                var red = vRow[x / 2 * vPixelStride] - 128;
+                pixels[to++] = Level(l + (91881 * red));
+                pixels[to++] = Level(l - (22554 * blue) - (46802 * red));
+                pixels[to++] = Level(l + (116130 * blue));
+            }
+        }
+
+        return new RgbImage(width, height, pixels);
+    }
+
+    private static byte Level(int value) => (byte)Math.Clamp(value >> 16, 0, 255);
+
+    /// <summary>
     /// Turned clockwise by 0, 90, 180 or 270 degrees. The model knows people standing up, not lying down: unturned, it
     /// sees a third as many (DECISIONS 029).
     /// </summary>

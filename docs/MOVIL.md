@@ -73,6 +73,25 @@ adb shell dumpsys activity services com.vigiahud.app
 adb shell dumpsys power | grep VigiaHud
 ```
 
+## 6. Instalar una versión nueva sin perder los datos
+
+En Debug, `dotnet build src/VigiaHud.App -t:Install` conserva los datos. **En Release, no: desinstala antes la app** y borra
+el registro, los secretos del bot, el modelo, los permisos y los ajustes de ColorOS (pasó el 2026-12-28). La vigilancia
+gasta menos en Release, así que para dejarla puesta:
+
+```
+dotnet build src/VigiaHud.App -c Release -p:RuntimeIdentifier=android-arm64 -p:AndroidIncludeDebugSymbols=true
+adb install -r src/VigiaHud.App/bin/Release/net10.0-android/android-arm64/com.vigiahud.app-Signed.apk
+```
+
+`AndroidIncludeDebugSymbols` deja leer el registro por `adb`; no se usa en un APK para publicar. El modelo de personas va
+aparte, en `files/models/yolox_nano.onnx` (desde PowerShell, o Git Bash cambia las rutas):
+
+```
+adb push yolox_nano.onnx /data/local/tmp/
+adb shell "chmod 644 /data/local/tmp/yolox_nano.onnx; run-as com.vigiahud.app mkdir -p files/models; run-as com.vigiahud.app cp /data/local/tmp/yolox_nano.onnx files/models/; rm /data/local/tmp/yolox_nano.onnx"
+```
+
 ## Plan B si el juez de 24 h falla
 
 Si con todo lo anterior el registro muestra huecos mayores de un minuto, la alternativa documentada en `PLAN.md` es

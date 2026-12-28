@@ -569,3 +569,24 @@ Formato: contexto → decisión → alternativas descartadas.
 - Alternativas: ONNX Runtime en Core (descartado: arrastraría el motor a los tests y al CI sin ganar nada; si la app y la
   consola acaban con el mismo adaptador, se revisa); reintentar la foto en segundo plano mientras se atienden otros
   comandos (más piezas para un caso raro).
+
+## 032 — ONNX Runtime 1.28.0 en la app, sin telemetría, y el modelo a un hilo
+- Contexto: el paso 5 mide YOLOX-Nano en el OPPO, y para eso la app necesita el motor (autorizado por el autor el
+  2026-12-28). La 029 eligió la 1.32.0 creyendo que no usaba la red. Al abrir el paquete se vio que **desde la 1.29** la
+  versión para Android trae telemetría encendida de fábrica: un componente que arranca con la app y manda eventos de uso
+  y un identificador del móvil a `mobile.events.data.microsoft.com`.
+- Decisión:
+  - La app y la consola usan **exactamente la 1.28.0** (`[1.28.0]`), la última sin ese código: ni componente, ni permisos
+    de red, ni la dirección dentro de la biblioteca. Pesa además 8 MB menos que la 1.32 (28,6 frente a 36,3 MB). En el PC
+    da las mismas 480 puntuaciones. No se sube de versión sin volver a mirar esto. Sustituye en parte a la 029.
+  - En Windows el motor solo usa el sistema de eventos del propio Windows; se apaga también al cargarlo.
+  - `OnnxNetwork` es un solo fichero (`src/Onnx`) compilado en la consola y en la app: el mismo código en el PC y en el
+    móvil sin crear un proyecto para una clase. Sustituye al "la app tendrá el suyo" de la 031.
+  - **Un hilo**: dos contestan antes y gastan lo mismo; cuatro gastan más.
+  - `PersonScan` (Core) mira una foto cada vez fuera del hilo de la cámara, salta las que lleguen mientras tanto y deja
+    una línea `people:` por minuto. Sin el fichero del modelo en el móvil, o si falla, la vigilancia sigue igual.
+- Medido en el OPPO (`verificacion/2026-12-28-fase3-paso5-modelo-en-el-movil.md`): 0,29 s por foto y 34-35 % de un núcleo
+  mirando una foto cada 2 s, frente a 17-19 % sin modelo. Pasa del 25 % de la 024. Falta la batería.
+- Alternativas: la 1.32.0 con la telemetría apagada (`ORT_DISABLE_TELEMETRY` y quitar el componente: depende de que nadie
+  cambie el nombre de un ajuste); compilar ONNX Runtime sin ella (horas de compilación y mantenerlo); XNNPACK, su motor
+  para móviles (15 % más rápido, sin ahorro claro de CPU y con una pieza más).

@@ -59,9 +59,12 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
   alarmas. `juzgar` en la consola saca la tabla de todas las grabaciones etiquetadas, con los valores que se le den
   (`--umbral`, `--area`, `--seguidos`, `--referencia fondo`, `--cada 2`, `--cooldown`, `--adelanto`…).
 - Detector de personas (DECISIONS 029 y 031): `YoloxPersonDetector` en `VigiaHud.Core.People` recibe una foto en color y
-  derecha (`RgbImage`, que sabe girarse) y dice de 0 a 1 cuánto de seguro está de que hay alguien. El motor que mueve el
-  modelo va detrás de `INeuralNetwork`; en el PC es `OnnxNetwork`, en la consola. `personas yolox_nano` lo pasa por las
-  grabaciones etiquetadas. Todavía no está en la app, y el fichero del modelo sigue fuera del repo.
+  derecha (`RgbImage`, que sabe girarse) y dice de 0 a 1 cuánto de seguro está de que hay alguien. El motor va
+  detrás de `INeuralNetwork`; `OnnxNetwork` (`src/Onnx`) es el mismo en la consola y en la app. `personas yolox_nano` lo
+  pasa por las grabaciones etiquetadas.
+- En el móvil (DECISIONS 032): si está `files/models/yolox_nano.onnx`, `PersonScan` mira una foto cada 2 s y deja una línea
+  `people:` por minuto (fotos, tiempos y lo más seguro que ha estado). De momento solo apunta. El modelo sigue fuera del
+  repo y se copia a mano (`MOVIL.md`, 6).
 
 ### Qué falta
 
@@ -87,12 +90,20 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
   - [x] Pasarlo de la consola a Core, con sus tests (2026-12-28, DECISIONS 031).
 - [ ] Paso 5 — El modelo en el OPPO: cuánto tarda y cuánto gasta. El límite era 5,8 %/h y la app por debajo del 25 % de
   un núcleo (DECISIONS 024); con esa medida se revisa y se decide si el movimiento hace falta.
+  - [x] Motor en la app, tiempo y CPU (2026-12-28): 0,29 s por foto; la app pasa del 17-19 % al 34-35 % de un núcleo.
+  - [ ] Batería: unas horas desenchufado, con la versión que está puesta (Release, con modelo).
+  - [ ] Que vea a alguien en el móvil: cruzar por delante con luz y mirar `surest` en el registro.
+  - [ ] Decidir con eso si el movimiento va delante del modelo y qué límite de CPU queda.
 - [ ] Paso 6 — En la vigilancia: movimiento, modelo y cooldown; primero solo registro y foto guardada, después el aviso.
 - [ ] Paso 7 — Comprobación al colocar el móvil, pedida por Telegram.
 - [ ] Paso 8 — Juez de la fase: grabaciones de sitios que no se usaron para elegir los valores; tabla aquí.
 
 ### Cómo se validó
 
+- Paso 5, tiempo y CPU (2026-12-28): 11 tests nuevos (`PersonScanTests` y colores de la cámara), 444 en verde, solución con 0
+  avisos. ONNX Runtime 1.28.0 da las mismas 480 puntuaciones que la 1.32.0. En el OPPO, comparadas seis configuraciones del
+  motor y la app en Debug y en Release (`verificacion/2026-12-28-fase3-paso5-modelo-en-el-movil.md`); la única conexión de la
+  app es con Telegram. Una instalación mal hecha borró los datos de la app en el móvil; repuestos salvo el registro viejo.
 - Fallos medianos y modelo en Core (2026-12-28): 32 tests nuevos, 433 en verde, y solución compilada con 0 avisos.
   Los tres que reproducen los fallos del juez, del sondeo y del bot fallaban antes del arreglo. YOLOX-Nano da en Core
   las mismas 480 puntuaciones que daba en la consola, foto a foto. En el OPPO, provocadas: tras una foto sin respuesta
@@ -200,5 +211,6 @@ Pequeños:
 
 - La exclusión de batería se pierde al reiniciar y también al desenchufar (2026-11-03, 1 min después). La vigilancia
   aguanta sin ella y el bot avisa; si vuelve a pasar enchufado, buscar qué ajuste de ColorOS la quita.
+  Pista (2026-12-28): al poner "Ejecutar en segundo plano" en ColorOS se concede también la exclusión.
 - A batería y de noche, ColorOS dejó el móvil 5 h 15 min sin red (2026-11-04). En un corte de luz real el router
   también se apaga, pero si se desenchufa el móvil con el router encendido conviene saber qué ajuste lo provoca.

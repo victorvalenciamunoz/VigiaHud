@@ -7,9 +7,11 @@ using VigiaHud.App.Platforms.Android.Bot;
 using VigiaHud.Core.Bot;
 using VigiaHud.Core.Device;
 using VigiaHud.Core.Logging;
+using VigiaHud.Core.People;
 using VigiaHud.Core.Recording;
 using VigiaHud.Core.Telegram;
 using VigiaHud.Core.Watch;
+using VigiaHud.Onnx;
 
 namespace VigiaHud.App.Platforms.Android.Watch;
 
@@ -43,6 +45,12 @@ public sealed class WatchService : Service
     /// <summary>How long a large photo may take before <c>/foto</c> falls back to a stream frame.</summary>
     private static readonly TimeSpan StillTimeout = TimeSpan.FromSeconds(5);
 
+    /// <summary>The person model, under the app's files. Without it the watch runs as before (DECISIONS 032).</summary>
+    private const string PersonModelFile = "models/yolox_nano.onnx";
+
+    /// <summary>One thread: two answer sooner but spend the same, and there are 2 s for each photo (DECISIONS 032).</summary>
+    private const int PersonModelThreads = 1;
+
     /// <summary>Which way the phone stands, read once per photo so the photo comes out upright (DECISIONS 022).</summary>
     private Platforms.Android.Device.GravityReader? _gravity;
 
@@ -61,6 +69,11 @@ public sealed class WatchService : Service
     private SnapshotStore? _snapshots;
     private CameraCapturer? _camera;
     private Recorder? _recorder;
+    private OnnxNetwork? _personModel;
+    private PersonScan? _people;
+
+    /// <summary>How much a stream frame must turn to stand upright; looked at once a minute, as the phone hardly moves.</summary>
+    private volatile int _uprightTurn = 90;
     private Java.Lang.Runnable? _tick;
     private DateTimeOffset _startedAt;
     private readonly object _frameGate = new();
@@ -232,6 +245,7 @@ public sealed class WatchService : Service
         _snapshots = new SnapshotStore(Path.Combine(FilesDir!.AbsolutePath, "snapshots"), MaxSnapshots);
         // Private storage, never the gallery: no cloud backup picks the recordings up (DECISIONS 024).
         _recorder = new Recorder(Path.Combine(FilesDir!.AbsolutePath, RecordingsDirectory), _clock, _log, FreeBytes);
+        StartPeople();
         _camera = new CameraCapturer(this, _log, OnFrame, OnFrameFailed, _recorder);
         _camera.Open();
 
@@ -260,7 +274,62 @@ public sealed class WatchService : Service
         _camera = null;
         _recorder?.Dispose();
         _recorder = null;
+        StopPeople();
         _reporter = null;
+    }
+
+    /// <summary>
+    /// Loads the person model if the phone has it. A fault here leaves the watch without it, never without the watch.
+    /// </summary>
+    private void StartPeople()
+    {
+        var path = Path.Combine(FilesDir!.AbsolutePath, PersonModelFile);
+        if (!File.Exists(path))
+        {
+            _log!.Write(LogKind.Info, "people: no model on the phone; watching without it");
+            return;
+        }
+
+        try
+        {
+            var loading = System.Diagnostics.Stopwatch.StartNew();
+            _personModel = new OnnxNetwork(path, PersonModelThreads);
+            _people = new PersonScan(new YoloxPersonDetector(_personModel), _clock!, _log!);
+            _log!.Write(LogKind.Info, $"people: model ready in {loading.ElapsedMilliseconds} ms");
+            ReadUprightTurn();
+        }
+        catch (Exception error)
+        {
+            _log!.Write(LogKind.Error, $"people: model could not start: {error.GetType().Name}: {error.Message}");
+            StopPeople();
+        }
+    }
+
+    private void StopPeople()
+    {
+        _people?.Dispose();
+        // A look that never ends still uses the model: better to leave it in memory than to free it under its feet.
+        if (_people?.IsIdle != false)
+        {
+            _personModel?.Dispose();
+        }
+
+        _people = null;
+        _personModel = null;
+    }
+
+    private async void ReadUprightTurn()
+    {
+        try
+        {
+            _gravity ??= new Platforms.Android.Device.GravityReader(this);
+            var rotation = await _gravity.RotationAsync(CancellationToken.None);
+            _uprightTurn = PhotoOrientation.JpegOrientation(_camera?.SensorOrientation ?? 90, rotation);
+        }
+        catch (Exception error)
+        {
+            _log?.Write(LogKind.Error, $"people: could not tell which way the phone stands: {error.GetType().Name}: {error.Message}");
+        }
     }
 
     /// <summary>Space left where the recordings go; null if Android cannot say.</summary>
@@ -276,7 +345,14 @@ public sealed class WatchService : Service
         }
     }
 
-    private void OnFrame(byte[] jpeg) => _main.Post(() =>
+    private void OnFrame(byte[] jpeg, Func<RgbImage> picture)
+    {
+        // On the camera's thread: Offer only hands the photo over.
+        _people?.Offer(() => picture().Turn(_uprightTurn));
+        _main.Post(() => OnFrame(jpeg));
+    }
+
+    private void OnFrame(byte[] jpeg)
     {
         if (_reporter is null)
         {
@@ -290,7 +366,7 @@ public sealed class WatchService : Service
         }
 
         HandleTick(_reporter.OnFrame(now), now, jpeg);
-    });
+    }
 
     /// <summary>
     /// For <c>/foto</c>, from the bot's thread: a large photo from the camera, or the newest stream frame if the camera
@@ -430,6 +506,10 @@ public sealed class WatchService : Service
             _log?.Write(LogKind.Capture, WatchMessages.Capture(report));
             // Once a minute: re-register the wake lock with the system, in case something dropped it.
             RenewWakeLock();
+            if (_people is not null)
+            {
+                ReadUprightTurn();
+            }
         }
 
         if (tick.Heartbeat)

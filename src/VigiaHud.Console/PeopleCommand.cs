@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using VigiaHud.Core.People;
 using VigiaHud.Core.Recording;
+using VigiaHud.Onnx;
 
 namespace VigiaHud.Console;
 
@@ -43,7 +44,7 @@ public static class PeopleCommand
             return 0;
         }
 
-        using var network = new OnnxNetwork(path);
+        using var network = new OnnxNetwork(path, threads: 4);
         var detector = Detector(network, path);
         var clock = new Stopwatch();
         var watched = labelled.Select(r => Watch(r, detector, options.Turn(), clock)).ToList();

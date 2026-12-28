@@ -14,7 +14,7 @@ public interface INeuralNetwork
 
     /// <summary>
     /// Runs it once. <paramref name="input"/> is one picture as three planes, one per colour, each row after row; it is
-    /// only valid during the call. Returns the first output, flat.
+    /// only valid during the call. Returns the first output, flat, valid until the next call.
     /// </summary>
     float[] Run(float[] input);
 }

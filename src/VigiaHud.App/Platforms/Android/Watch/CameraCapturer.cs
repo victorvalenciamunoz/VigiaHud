@@ -7,6 +7,7 @@ using Android.OS;
 using Android.Views;
 using Java.Lang;
 using VigiaHud.Core.Logging;
+using VigiaHud.Core.People;
 using VigiaHud.Core.Recording;
 using Exception = System.Exception;
 using Image = Android.Media.Image;
@@ -40,7 +41,7 @@ public sealed class CameraCapturer : IDisposable
 
     private readonly Context _context;
     private readonly IWatchLog _log;
-    private readonly Action<byte[]> _onFrame;
+    private readonly Action<byte[], Func<RgbImage>> _onFrame;
     private readonly Action<string> _onFailure;
     private readonly Recorder? _recorder;
     private readonly HandlerThread _thread;
@@ -75,8 +76,10 @@ public sealed class CameraCapturer : IDisposable
     private bool _lost;
     private bool _disposed;
 
+    /// <param name="onFrame">On the camera's thread: the JPEG, and the same frame in colour as the sensor sees it (lying on its
+    /// side), made only if asked for and by whoever asks.</param>
     /// <param name="recorder">Test recordings (DECISIONS 024): offered every streamed frame, it keeps one a second while recording.</param>
-    public CameraCapturer(Context context, IWatchLog log, Action<byte[]> onFrame, Action<string> onFailure, Recorder? recorder = null)
+    public CameraCapturer(Context context, IWatchLog log, Action<byte[], Func<RgbImage>> onFrame, Action<string> onFailure, Recorder? recorder = null)
     {
         _context = context;
         _log = log;
@@ -370,7 +373,7 @@ public sealed class CameraCapturer : IDisposable
             if (_grabNext)
             {
                 _grabNext = false;
-                _onFrame(jpeg);
+                _onFrame(jpeg, frame.ToRgb);
             }
         }
         catch (Exception error)
@@ -434,6 +437,8 @@ public sealed class CameraCapturer : IDisposable
         byte[] U, int URowStride, int UPixelStride,
         byte[] V, int VRowStride, int VPixelStride)
     {
+        public RgbImage ToRgb() => RgbImage.FromYuv(Width, Height, Y, YRowStride, U, URowStride, UPixelStride, V, VRowStride, VPixelStride);
+
         public static Planes Copy(Image image)
         {
             var planes = image.GetPlanes()!;

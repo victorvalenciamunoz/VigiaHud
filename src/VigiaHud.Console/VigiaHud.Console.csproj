@@ -7,9 +7,11 @@
     <RootNamespace>VigiaHud.Console</RootNamespace>
   </PropertyGroup>
 
-  <!-- Runs the person models tried on the PC (DECISIONS 029). -->
+  <!-- Runs the person model, the same version and code as the app. Exactly 1.28.0: from 1.29 on, the Android package
+       sends usage data to Microsoft (DECISIONS 032). -->
   <ItemGroup>
-    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="[1.28.0]" />
+    <Compile Include="..\Onnx\OnnxNetwork.cs" Link="OnnxNetwork.cs" />
   </ItemGroup>
 
   <ItemGroup>
