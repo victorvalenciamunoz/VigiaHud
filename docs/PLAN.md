@@ -46,7 +46,8 @@ Objetivo: saber si hay alguien, en cualquier habitación, sin ajustar nada al ca
 - Probar el modelo primero en el PC, con las grabaciones que ya hay, y medir después su tiempo y su consumo en el OPPO,
   antes de construir nada encima.
 - Cooldown para no mandar 50 avisos seguidos.
-- Solo se avisa si el modelo confirma persona.
+- Solo se avisa si el modelo confirma persona. Un aviso por visita (DECISIONS 034).
+- `/armar`, `/desarmar` (estado persistente: sobrevive a reinicios). Adelantado de la fase 5 (DECISIONS 035).
 - Comprobación al colocar el móvil: se pide por Telegram, se cruza la habitación y el bot contesta con la foto y si ha
   visto a alguien. No ajusta nada: dice si ese sitio vale.
 - Consola: pasar la detección sobre secuencias grabadas y sacar métricas.
@@ -55,9 +56,8 @@ Objetivo: saber si hay alguien, en cualquier habitación, sin ajustar nada al ca
 Los valores se eligen con unas y se comprueban con otras de sitios que no se hayan usado para elegir. Tabla de falsas
 alarmas y detecciones perdidas en STATUS.md, solo con movimiento y con el modelo.
 
-## Fase 5 — Armado, ráfagas y detalles
+## Fase 5 — Ráfagas y detalles
 
-- `/armar`, `/desarmar` (estado persistente: sobrevive a reinicios).
 - Al detectar: ráfaga de 3-5 fotos o clip corto.
 - Rotación de imágenes guardadas en el móvil (límite de espacio).
 - Comportamiento nocturno: decidir qué hacer con poca luz (umbral distinto, avisar de baja visibilidad…).

@@ -1,4 +1,5 @@
 using VigiaHud.Core.Logging;
+using VigiaHud.Core.People;
 using VigiaHud.Core.Recording;
 using VigiaHud.Core.Telegram;
 
@@ -76,6 +77,25 @@ public sealed class BotRunner
     /// <returns>Whether a wait was cut.</returns>
     public bool NetworkAvailable() => _poller.RetryNow();
 
+    /// <summary>
+    /// Somebody has been seen: if armed, the photo goes to the owner now, or waits in the outbox for the network. From any
+    /// thread; never throws but for the caller's cancellation.
+    /// </summary>
+    public async Task TellAsync(Sighting sighting, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(sighting);
+        if (!_memory.Armed)
+        {
+            _log.Write(LogKind.Info, "people: disarmed; owner not told");
+            return;
+        }
+
+        Outbox.Enqueue(BotTexts.SomebodySeen(sighting.At, _environment.Zone), sighting.Jpeg);
+        _log.Write(LogKind.Info, await Outbox.FlushAsync(cancellationToken).ConfigureAwait(false) > 0 && Outbox.Count == 0
+            ? "people: owner told"
+            : "people: notice waiting for the network");
+    }
+
     /// <summary>Runs both loops until cancelled; never ends on its own.</summary>
     public async Task RunAsync(CancellationToken cancellationToken)
     {
@@ -104,7 +124,7 @@ public sealed class BotRunner
 
             case BotDecision.SendStatus:
                 var asked = _clock.GetUtcNow();
-                var status = BotTexts.Status(_environment.ReadDevice(), _environment.WatchingFor, CameraWatch.BlindSince(_environment.LastFrameAt, asked), _memory.LastDailyHeartbeat, asked, _environment.Zone);
+                var status = BotTexts.Status(_environment.ReadDevice(), _environment.WatchingFor, CameraWatch.BlindSince(_environment.LastFrameAt, asked), _memory.Armed, _environment.SeesPeople, _memory.LastDailyHeartbeat, asked, _environment.Zone);
                 await _client.SendMessageAsync(_owner, status, cancellationToken).ConfigureAwait(false);
                 break;
 
@@ -120,6 +140,12 @@ public sealed class BotRunner
                     await _client.SendPhotoAsync(_owner, jpeg, caption, cancellationToken).ConfigureAwait(false);
                 }
 
+                break;
+
+            case BotDecision.SetArmed set:
+                // Before answering: if the answer cannot go out, the owner's wish still stands.
+                _memory.Armed = set.Armed;
+                await _client.SendMessageAsync(_owner, set.Armed ? BotTexts.ArmedNow(_environment.SeesPeople) : BotTexts.DisarmedNow, cancellationToken).ConfigureAwait(false);
                 break;
 
             case BotDecision.Record record:
@@ -152,6 +178,8 @@ public sealed class BotRunner
     {
         BotDecision.SendStatus => "/estado",
         BotDecision.SendPhoto => "/foto",
+        BotDecision.SetArmed { Armed: true } => "/armar",
+        BotDecision.SetArmed => "/desarmar",
         BotDecision.Reply { Text: BotTexts.Help } => "/ayuda",
         BotDecision.Record { Command: RecordingCommand.Stop } => "/grabar parar",
         BotDecision.Record => "/grabar",
@@ -238,7 +266,7 @@ public sealed class BotRunner
                 var plan = _schedule.Plan(now, _memory.LastDailyHeartbeat);
                 if (plan.SendAt <= now)
                 {
-                    Outbox.Enqueue(BotTexts.DailyHeartbeat(device, _environment.WatchingFor, CameraWatch.BlindSince(lastFrameAt, now), OutagesSince(now - Day), _power.CutsSince(now - Day), plan, _environment.Zone));
+                    Outbox.Enqueue(BotTexts.DailyHeartbeat(device, _environment.WatchingFor, CameraWatch.BlindSince(lastFrameAt, now), _memory.Armed, _environment.SeesPeople, OutagesSince(now - Day), _power.CutsSince(now - Day), plan, _environment.Zone));
                     _memory.LastDailyHeartbeat = now;
                     _log.Write(LogKind.Info, plan.Late ? "telegram: daily heartbeat written (late)" : "telegram: daily heartbeat written");
                 }

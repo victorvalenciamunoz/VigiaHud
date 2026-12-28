@@ -1,6 +1,7 @@
 using VigiaHud.Core.Bot;
 using VigiaHud.Core.Device;
 using VigiaHud.Core.Logging;
+using VigiaHud.Core.People;
 using VigiaHud.Core.Recording;
 using VigiaHud.Core.Telegram;
 using VigiaHud.Core.Tests.Support;
@@ -56,8 +57,71 @@ public sealed class BotRunnerTests : IAsyncDisposable
         await SentAsync(1);
 
         Assert.Equal(
-            "Vigilando desde hace 2 d 3 h. La cámara da fotos.\nBatería 87 %, enchufado, 31,2 °C.\nÚltimo latido diario: hoy a las 09:00.",
+            "Vigilando desde hace 2 d 3 h. La cámara da fotos.\nArmado: si veo a alguien, te aviso.\nBatería 87 %, enchufado, 31,2 °C.\nÚltimo latido diario: hoy a las 09:00.",
             _telegram.Sent[0].Text);
+    }
+
+    [Fact]
+    public async Task Disarming_and_arming_are_remembered_answered_and_logged()
+    {
+        _memory.LastDailyHeartbeat = NineToday;
+        _telegram.Returns(Messages((Owner, "/desarmar"))).Returns(Messages((Owner, "/estado"))).Returns(Messages((Owner, "/armar")));
+
+        Run();
+        await SentAsync(3);
+
+        Assert.Equal(BotTexts.DisarmedNow, _telegram.Sent[0].Text);
+        Assert.Contains("\nDesarmado: si veo a alguien, no te aviso.\n", _telegram.Sent[1].Text);
+        Assert.Equal("Armado. Si veo a alguien, te aviso con una foto. Si ahora hay alguien a la vista, empiezo cuando pasen 5 min sin ver a nadie.", _telegram.Sent[2].Text);
+        Assert.True(_memory.Armed);
+        Assert.Contains(_log.Lines, l => l.Message == "telegram: answered /desarmar");
+    }
+
+    [Fact]
+    public async Task A_stranger_cannot_disarm()
+    {
+        _memory.LastDailyHeartbeat = NineToday;
+        _telegram.Returns(Messages((Stranger, "/desarmar"), (Owner, "/ayuda")));
+
+        Run();
+        await SentAsync(1);
+
+        Assert.True(_memory.Armed);
+    }
+
+    [Fact]
+    public async Task Somebody_seen_goes_out_at_once_with_the_photo_and_the_local_time()
+    {
+        await NewRunner().TellAsync(new Sighting(NineToday, [1, 2, 3]), CancellationToken.None);
+
+        Assert.Equal([(Owner, "[foto] Hay alguien. Lo he visto a las 09:00.")], _telegram.Sent);
+        Assert.Equal("people: owner told", Assert.Single(_log.Lines).Message);
+    }
+
+    [Fact]
+    public async Task Somebody_seen_without_network_waits_in_the_outbox()
+    {
+        var runner = NewRunner();
+        _telegram.FailsToSend(new TelegramUnavailableException("sendPhoto: No such host is known."));
+
+        await runner.TellAsync(new Sighting(NineToday, [1, 2, 3]), CancellationToken.None);
+
+        Assert.Empty(_telegram.Sent);
+        Assert.Equal(1, runner.Outbox.Count);
+        Assert.Equal("people: notice waiting for the network", Assert.Single(_log.Lines).Message);
+    }
+
+    [Fact]
+    public async Task Disarmed_somebody_seen_is_not_told()
+    {
+        _memory.Armed = false;
+        var runner = NewRunner();
+
+        await runner.TellAsync(new Sighting(NineToday, [1, 2, 3]), CancellationToken.None);
+
+        Assert.Empty(_telegram.Sent);
+        Assert.Equal(0, runner.Outbox.Count);
+        Assert.Equal("people: disarmed; owner not told", Assert.Single(_log.Lines).Message);
     }
 
     [Fact]
@@ -349,9 +413,11 @@ public sealed class BotRunnerTests : IAsyncDisposable
     private void Run(Recorder? recorder = null)
     {
         _environment.Now = _clock.GetUtcNow;
-        var runner = new BotRunner(_telegram, Owner, _environment, _memory, _clock, _log, recorder: recorder);
-        _run = runner.RunAsync(_stop.Token);
+        _run = NewRunner(recorder).RunAsync(_stop.Token);
     }
+
+    private BotRunner NewRunner(Recorder? recorder = null) =>
+        new(_telegram, Owner, _environment, _memory, _clock, _log, recorder: recorder);
 
     private async Task SentAsync(int count)
     {
@@ -378,6 +444,8 @@ public sealed class BotRunnerTests : IAsyncDisposable
 
         public DateTimeOffset LastFrameAt => StoppedAt ?? Now();
 
+        public bool SeesPeople { get; set; } = true;
+
         public byte[]? Photo { get; set; } = [0xFF, 0xD8, 0xFF, 0xD9];
 
         public DeviceStatus Device { get; set; } = new(87, true, 31.2, true);
@@ -390,5 +458,7 @@ public sealed class BotRunnerTests : IAsyncDisposable
     private sealed class FakeMemory : IBotMemory
     {
         public DateTimeOffset? LastDailyHeartbeat { get; set; }
+
+        public bool Armed { get; set; } = true;
     }
 }

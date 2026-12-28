@@ -85,6 +85,7 @@ public sealed class WatchService : Service
     private (byte[] Jpeg, DateTimeOffset At)? _latestFrame;
     private CancellationTokenSource? _botStop;
     private NetworkWatcher? _network;
+    private volatile BotRunner? _bot;
 
     /// <summary>The bot could not start or died: the watch goes on without it, and the watchdog tries again.</summary>
     private volatile bool _botFailed;
@@ -355,8 +356,50 @@ public sealed class WatchService : Service
     {
         // On the camera's thread: Offer only hands the photo over.
         var (at, sightings) = (_clock!.GetUtcNow(), _sightings);
-        _people?.Offer(grey, () => picture().Turn(_uprightTurn), score => sightings?.Observe(score, at, jpeg));
+        _people?.Offer(grey, () => picture().Turn(_uprightTurn), score =>
+        {
+            if (sightings?.Observe(score, at, () => Upright(jpeg)) is { } sighting)
+            {
+                TellOwner(sighting);
+            }
+        });
         _main.Post(() => OnFrame(jpeg));
+    }
+
+    /// <summary>The photo stood up; if that fails, lying as it came: better sideways than none.</summary>
+    private byte[] Upright(byte[] jpeg)
+    {
+        try
+        {
+            return UprightJpeg.Turn(jpeg, _uprightTurn);
+        }
+        catch (Exception error)
+        {
+            _log?.Write(LogKind.Error, $"people: photo not turned: {error.GetType().Name}: {error.Message}");
+            return jpeg;
+        }
+    }
+
+    /// <summary>On the looking thread: hands the notice to the bot without waiting for the network.</summary>
+    private void TellOwner(Sighting sighting)
+    {
+        if (_bot is not { } bot)
+        {
+            _log?.Write(LogKind.Error, "people: bot not running; owner not told");
+            return;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await bot.TellAsync(sighting, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception error)
+            {
+                _log?.Write(LogKind.Error, $"people: owner not told: {error.GetType().Name}: {error.Message}");
+            }
+        });
     }
 
     private void OnFrame(byte[] jpeg)
@@ -456,9 +499,10 @@ public sealed class WatchService : Service
             return;
         }
 
-        var environment = new AndroidBotEnvironment(_device, () => _clock!.GetUtcNow() - _startedAt, LastFrameAt, TakePhotoAsync);
+        var environment = new AndroidBotEnvironment(_device, () => _clock!.GetUtcNow() - _startedAt, LastFrameAt, () => _people?.IsWorking == true, TakePhotoAsync);
         var client = new TelegramClient(new HttpClient { Timeout = Timeout.InfiniteTimeSpan }, secrets.Token);
         var runner = new BotRunner(client, secrets.ChatId, environment, new PreferencesBotMemory(), _clock!, _log!, recorder: _recorder);
+        _bot = runner;
         var log = _log!;
         _network = new NetworkWatcher(this, () =>
         {
@@ -488,6 +532,7 @@ public sealed class WatchService : Service
 
     private void StopBot()
     {
+        _bot = null;
         _network?.Dispose();
         _network = null;
         _botStop?.Cancel();

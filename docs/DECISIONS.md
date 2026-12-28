@@ -628,3 +628,19 @@ Formato: contexto → decisión → alternativas descartadas.
 - Límite: si uno se va y otro entra antes de 5 min, del segundo no se avisa.
 - El aviso irá por la cola del bot (`Outbox`), que ahora admite fotos: sin red espera y sale luego con su hora.
 - Alternativas: un recordatorio cada 15 min mientras siga alguien; un aviso cada 2 min (descartadas por el autor).
+
+## 035 — /armar y /desarmar se adelantan a la fase 3, y el bot siempre dice cómo está
+- Contexto: con el aviso del paso 6 el móvil escribiría también cuando el dueño está en casa. Callarlo estaba en la fase 5.
+- Decisión (del autor, 2026-12-28): `/armar` y `/desarmar` entran con el aviso. Desarmado sigue vigilando y guardando las
+  fotos en el móvil, pero no escribe.
+- Decisiones técnicas:
+  - Se guarda en las preferencias de la app: sobrevive a reinicios y actualizaciones. **De fábrica, armado**: si se perdiera
+    el ajuste, mejor un aviso de más que un silencio.
+  - `/estado` y el mensaje de cada mañana llevan siempre una línea que lo dice. La misma línea avisa si el móvil no sabe
+    reconocer personas (sin modelo, o fallando): una casa tranquila y un vigilante que no puede avisar parecen lo mismo.
+  - `/armar` no avisa de la visita en marcha, que suele ser el propio dueño saliendo: empieza tras 5 min sin ver a nadie, y
+    la respuesta lo dice.
+  - El aviso lleva la foto que miró el modelo (320×240), puesta derecha: es la que tiene a la persona. Para más detalle, `/foto`.
+- Límite: si se arma a distancia con alguien ya a la vista, de esa visita no se avisa.
+- Alternativas: dejarlo para la fase 5 (descartado: en casa molesta y se acabaría silenciando el chat); hacer además una foto
+  grande en cada aviso (se decide al ver los primeros).

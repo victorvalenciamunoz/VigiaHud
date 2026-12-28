@@ -57,6 +57,9 @@ public sealed class PersonScan : IDisposable
         get { lock (_gate) { return _look.IsCompleted; } }
     }
 
+    /// <summary>Whether the last photo went well: false means the watch cannot tell people now.</summary>
+    public bool IsWorking { get; private set; } = true;
+
     /// <summary>A photo to look at, if nothing else is being looked at. Returns at once.</summary>
     /// <param name="grey">Makes the small grey picture the motion is told from; called on the looking thread.</param>
     /// <param name="picture">Makes the picture, upright; called on the looking thread too, and only if the model is to look.</param>
@@ -121,6 +124,7 @@ public sealed class PersonScan : IDisposable
         string? report = null;
         lock (_gate)
         {
+            IsWorking = fault is null;
             if (score is { } seen)
             {
                 _photos++;

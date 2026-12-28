@@ -4,10 +4,13 @@ using VigiaHud.Core.Watch;
 
 namespace VigiaHud.Core.People;
 
+/// <summary>Somebody seen: when, and the photo, upright.</summary>
+public sealed record Sighting(DateTimeOffset At, byte[] Jpeg);
+
 /// <summary>
-/// What the watch does when the model sees somebody (step 6, first half): a line in the log and the photo kept on the
-/// phone, once per visit (DECISIONS 034). These are the moments the owner would be told about, so the photos say how many
-/// of them would have been false before any goes out. Not thread-safe: one look at a time.
+/// What the watch does when the model sees somebody: a line in the log and the photo kept on the
+/// phone, once per visit (DECISIONS 034). These are the moments the owner is told about if the watch is armed; disarmed,
+/// the photos stay on the phone all the same. Not thread-safe: one look at a time.
 /// </summary>
 public sealed class SightingKeeper
 {
@@ -37,27 +40,29 @@ public sealed class SightingKeeper
 
     /// <param name="score">How sure the model is that there is somebody, 0 to 1.</param>
     /// <param name="at">When the photo was taken.</param>
-    /// <param name="jpeg">The photo the model looked at, to be able to judge it later.</param>
-    /// <returns>Whether a visit starts with it.</returns>
-    public bool Observe(float score, DateTimeOffset at, ReadOnlySpan<byte> jpeg)
+    /// <param name="photo">Makes the photo the model looked at, upright; only asked for if a visit starts.</param>
+    /// <returns>The start of a visit; null if there is nobody or they were already here.</returns>
+    public Sighting? Observe(float score, DateTimeOffset at, Func<byte[]> photo)
     {
+        ArgumentNullException.ThrowIfNull(photo);
         if (score < Level)
         {
-            return false;
+            return null;
         }
 
         var sameVisit = at - _lastSeen < VisitGap;
         _lastSeen = at;
         if (sameVisit)
         {
-            return false;
+            return null;
         }
 
+        var jpeg = photo();
         var sure = string.Create(CultureInfo.InvariantCulture, $"people: somebody seen, {score * 100:0}% sure");
         var (path, error) = _photos.Save(at, jpeg);
         _log.Write(
             error is null ? LogKind.Info : LogKind.Error,
             error is null ? $"{sure}, photo {Path.GetFileName(path)} ({jpeg.Length / 1024} KB)" : $"{sure}, photo not saved: {error}");
-        return true;
+        return new Sighting(at, jpeg);
     }
 }

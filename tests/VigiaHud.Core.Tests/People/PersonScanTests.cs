@@ -70,11 +70,14 @@ public sealed class PersonScanTests : IDisposable
     [Fact]
     public void A_fault_is_logged_once_per_line_counted_and_does_not_stop_the_next_photos()
     {
+        Assert.True(_scan.IsWorking);
         Offer(() => throw new InvalidOperationException("boom"));
         Offer(() => throw new InvalidOperationException("boom"));
+        Assert.False(_scan.IsWorking);
         _clock.Advance(TimeSpan.FromMinutes(1));
         Look(tookMs: 100, sure: 0.5f);
 
+        Assert.True(_scan.IsWorking);
         Assert.Equal(
             [
                 (LogKind.Error, "people: photo failed: InvalidOperationException: boom"),

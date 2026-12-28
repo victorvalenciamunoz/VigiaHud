@@ -14,6 +14,9 @@ public interface IBotEnvironment
     /// <summary>When the camera last gave a frame; when the watch started, if it has given none yet.</summary>
     DateTimeOffset LastFrameAt { get; }
 
+    /// <summary>Whether the watch can tell people now: false without the person model or while it fails.</summary>
+    bool SeesPeople { get; }
+
     DeviceStatus ReadDevice();
 
     /// <summary>A JPEG of the room now, from the camera stream; null if the camera is not ready.</summary>
@@ -25,4 +28,7 @@ public interface IBotMemory
 {
     /// <summary>When the last daily heartbeat was written (it may have gone out later, from the outbox).</summary>
     DateTimeOffset? LastDailyHeartbeat { get; set; }
+
+    /// <summary>Whether the owner is told about whoever is seen; true until they say otherwise (DECISIONS 035).</summary>
+    bool Armed { get; set; }
 }

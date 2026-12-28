@@ -68,7 +68,10 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
 - El movimiento despierta al modelo (DECISIONS 033): `LookGate` elige las fotos en las que algo ha cambiado desde la anterior
   y una por minuto aunque nada se mueva. `personas yolox_nano --cada 2 --movimiento si` lo prueba con las grabaciones.
 - Cuando el modelo está seguro al 50 % o más, `SightingKeeper` deja la línea `people: somebody seen, 87% sure, photo …` y guarda
-  esa foto en `files/people` (las 200 últimas), una por visita (DECISIONS 034). Son los momentos en los que se avisaría.
+  esa foto en `files/people` (las 200 últimas), una por visita (DECISIONS 034).
+- Aviso por Telegram (DECISIONS 035): si está armado, esa foto sale al momento con "Hay alguien. Lo he visto a las 13:53."; sin
+  red espera en la cola. `/armar` y `/desarmar` se recuerdan aunque el móvil se reinicie; de fábrica, armado. `/estado` y el
+  mensaje de cada mañana dicen siempre si está armado y si ahora mismo sabe reconocer personas.
 
 ### Qué falta
 
@@ -104,17 +107,17 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
   - [ ] En su sitio y con luz: cruzar por delante y ver que despierta al modelo, y cuántas fotos mira en una habitación vacía.
 - [ ] Paso 6 — En la vigilancia: movimiento, modelo y cooldown; primero solo registro y foto guardada, después el aviso:
   - [x] 6.1 Registro y foto guardada, en el código (2026-12-28).
-  - [ ] 6.1 en el OPPO: instalarlo al acabar la medida de batería del paso 5 y mirar las fotos guardadas.
   - [x] 6.2, primera parte: un aviso por visita (decidido por el autor) y la cola del bot admite fotos (2026-12-28).
-  - [ ] 6.2, segunda parte: el aviso por Telegram. Antes decide el autor qué dice, con qué foto y cómo se callan los avisos
-    cuando está en casa.
+  - [x] 6.2, segunda parte: el aviso por Telegram, `/armar` y `/desarmar`, en el código (2026-12-28).
+  - [ ] 6.3 En el OPPO: instalarlo al acabar la medida de batería del paso 5; cruzar armado y desarmado, ver que la foto llega
+    derecha y mirar las guardadas. Que el autor diga si el texto y el tamaño de la foto le valen.
 - [ ] Paso 7 — Comprobación al colocar el móvil, pedida por Telegram.
 - [ ] Paso 8 — Juez de la fase: grabaciones de sitios que no se usaron para elegir los valores; tabla aquí.
 
 ### Cómo se validó
 
-- Paso 6.1 y un aviso por visita (2026-12-28): 12 tests nuevos (`SightingKeeperTests`, `PersonScanTests`, `OutboxTests`), 463
-  en verde, solución con 0 avisos. Sin probar todavía en el móvil.
+- Paso 6, registro, aviso y armado (2026-12-28): 23 tests nuevos (`SightingKeeperTests`, `PersonScanTests`, `OutboxTests`,
+  `BotRunnerTests`, textos), 474 en verde, solución con 0 avisos. Sin probar todavía en el móvil.
 - Paso 5, movimiento delante (2026-12-28): 7 tests nuevos (`LookGateTests`, `PersonScanTests`), 451 en verde, solución con 0
   avisos. En las grabaciones, a una foto cada 2 s, ve las mismas visitas y fotos que mirándolas todas; en la vacía mira 1 de
   30. Instalado en el OPPO por wifi sin perder datos: 1 foto mirada y 29 quietas por minuto, con el objetivo tapado.

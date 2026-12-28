@@ -14,7 +14,9 @@ public static class BotTexts
     public const string Help =
         "Soy VigíaHud. Esto es lo que sé hacer:\n" +
         "/foto: una foto de ahora.\n" +
-        "/estado: batería, cargador, temperatura y tiempo vigilando.\n" +
+        "/armar: te aviso con una foto si veo a alguien.\n" +
+        "/desarmar: sigo vigilando, pero no te aviso.\n" +
+        "/estado: batería, cargador, temperatura, tiempo vigilando y si estoy armado.\n" +
         "/ayuda: esta lista.\n" +
         "/grabar: graba una escena de prueba para ajustar el detector.\n" +
         "Cada mañana te escribo para decirte que sigo vivo. Si un día no llega, algo falla.";
@@ -22,10 +24,10 @@ public static class BotTexts
     public const string Unknown = "No te entiendo. Escribe /ayuda para ver lo que sé hacer.";
 
     /// <summary>
-    /// The answer to <c>/estado</c>: time watching and whether the camera sees, battery and charger, temperature, the last daily heartbeat, and a
+    /// The answer to <c>/estado</c>: time watching and whether the camera sees, whether it is armed, battery and charger, temperature, the last daily heartbeat, and a
     /// warning if Android may put the watch to sleep (the battery-optimization exemption is lost on every reboot).
     /// </summary>
-    public static string Status(DeviceStatus device, TimeSpan watching, DateTimeOffset? blindSince, DateTimeOffset? lastDailyHeartbeat, DateTimeOffset now, TimeZoneInfo zone)
+    public static string Status(DeviceStatus device, TimeSpan watching, DateTimeOffset? blindSince, bool armed, bool seesPeople, DateTimeOffset? lastDailyHeartbeat, DateTimeOffset now, TimeZoneInfo zone)
     {
         ArgumentNullException.ThrowIfNull(device);
         ArgumentNullException.ThrowIfNull(zone);
@@ -33,6 +35,7 @@ public static class BotTexts
         var lines = new List<string>
         {
             Watching(watching, blindSince, now, zone),
+            Guard(armed, seesPeople),
             Battery(device),
             lastDailyHeartbeat is { } beat
                 ? $"Último latido diario: {Moment(beat, now, zone)}."
@@ -62,6 +65,8 @@ public static class BotTexts
         DeviceStatus device,
         TimeSpan watching,
         DateTimeOffset? blindSince,
+        bool armed,
+        bool seesPeople,
         IReadOnlyCollection<Telegram.Outage> outagesLastDay,
         IReadOnlyCollection<PowerCut> powerCutsLastDay,
         HeartbeatPlan plan,
@@ -81,6 +86,7 @@ public static class BotTexts
         {
             plan.Late ? string.Create(Spanish, $"Sigo vivo (con retraso: a las {due:HH:mm} no pude).") : "Sigo vivo.",
             Watching(watching, blindSince, now, zone),
+            Guard(armed, seesPeople),
             Battery(device),
             outagesLastDay.Count == 0 && powerCutsLastDay.Count == 0
                 ? "Últimas 24 h: sin cortes de conexión ni de corriente."
@@ -162,6 +168,34 @@ public static class BotTexts
             ? string.Create(Spanish, $", {celsius:0.0} °C")
             : string.Empty;
         return $"{battery}, {charger}{temperature}.";
+    }
+
+    /// <summary>
+    /// Whether the owner will hear of whoever comes in, in every status and heartbeat: a watch left disarmed, or one that
+    /// cannot tell people, looks just like a quiet house.
+    /// </summary>
+    private static string Guard(bool armed, bool seesPeople) => (armed, seesPeople) switch
+    {
+        (true, true) => "Armado: si veo a alguien, te aviso.",
+        (true, false) => "Armado, pero " + CannotTell,
+        (false, true) => "Desarmado: si veo a alguien, no te aviso.",
+        (false, false) => "Desarmado, y además " + CannotTell,
+    };
+
+    private const string CannotTell = "ahora no sé reconocer personas: no te avisaré aunque pase alguien.";
+
+    /// <summary>The answer to <c>/armar</c>. The visit under way, often the owner leaving, is not told (DECISIONS 034).</summary>
+    public static string ArmedNow(bool seesPeople) => seesPeople
+        ? $"Armado. Si veo a alguien, te aviso con una foto. Si ahora hay alguien a la vista, empiezo cuando pasen {People.SightingKeeper.VisitGap.TotalMinutes:0} min sin ver a nadie."
+        : Guard(armed: true, seesPeople);
+
+    public const string DisarmedNow = "Desarmado. Sigo vigilando y guardo las fotos en el móvil, pero no te aviso. Escribe /armar antes de irte.";
+
+    /// <summary>The caption of the photo with somebody.</summary>
+    public static string SomebodySeen(DateTimeOffset at, TimeZoneInfo zone)
+    {
+        ArgumentNullException.ThrowIfNull(zone);
+        return string.Create(Spanish, $"Hay alguien. Lo he visto a las {TimeZoneInfo.ConvertTime(at, zone):HH:mm}.");
     }
 
     private static void AddDozeWarning(List<string> lines, DeviceStatus device)
