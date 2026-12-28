@@ -37,6 +37,7 @@ public sealed class BotBrain
             BotCommand.Help => new BotDecision.Reply(BotTexts.Help),
             BotCommand.Arm => new BotDecision.SetArmed(true),
             BotCommand.Disarm => new BotDecision.SetArmed(false),
+            BotCommand.Check => new BotDecision.StartCheck(),
             BotCommand.Record => new BotDecision.Record(Recording.RecordingCommand.Parse(message.Text!)),
             _ => new BotDecision.Reply(BotTexts.Unknown),
         };

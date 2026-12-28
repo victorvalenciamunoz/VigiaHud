@@ -21,6 +21,9 @@ public enum BotCommand
     /// <summary><c>/desarmar</c>: go on watching, but say nothing about whoever is seen.</summary>
     Disarm,
 
+    /// <summary><c>/probar</c>: cross the room and hear whether the watch sees you from where it is (DECISIONS 036).</summary>
+    Check,
+
     /// <summary>Any other text: answered with a short pointer to the help.</summary>
     Unknown,
 }

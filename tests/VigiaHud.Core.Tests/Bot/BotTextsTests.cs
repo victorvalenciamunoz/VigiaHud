@@ -1,5 +1,6 @@
 using VigiaHud.Core.Bot;
 using VigiaHud.Core.Device;
+using VigiaHud.Core.People;
 using VigiaHud.Core.Recording;
 using Outage = VigiaHud.Core.Telegram.Outage;
 
@@ -57,6 +58,13 @@ public class BotTextsTests
         Assert.Equal(line, status.Split('\n')[1]);
         Assert.Equal(line, heartbeat.Split('\n')[2]);
     }
+
+    [Theory]
+    [InlineData(12, 4, true, "Te he visto en 4 de las 12 fotos que he mirado. Desde aquí, y con esta luz, puedo avisarte.")]
+    [InlineData(12, 0, true, "Algo se ha movido, pero no he reconocido a nadie: desde aquí no te avisaría.")]
+    [InlineData(1, 0, false, "No se ha movido nada.")]
+    public void A_check_says_whether_the_owner_would_be_told_from_there(int looked, int seen, bool moved, string start) =>
+        Assert.StartsWith(start, BotTexts.CheckFinished(new PlacementResult(looked, seen, moved, [1])));
 
     [Fact]
     public void Arming_a_watch_that_cannot_tell_people_says_so() =>
@@ -225,6 +233,7 @@ public class BotTextsTests
         Assert.Contains("/ayuda", BotTexts.Help);
         Assert.Contains("/grabar", BotTexts.Help);
         Assert.Contains("/armar", BotTexts.Help);
+        Assert.Contains("/probar", BotTexts.Help);
         Assert.Contains("/desarmar", BotTexts.Help);
     }
 

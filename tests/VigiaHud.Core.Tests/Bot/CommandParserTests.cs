@@ -19,6 +19,7 @@ public class CommandParserTests
     [InlineData("/grabar 2 salida-1", BotCommand.Record)]
     [InlineData("/Grabar@VigiaHudBot parar", BotCommand.Record)]
     [InlineData("/armar", BotCommand.Arm)]
+    [InlineData("/probar", BotCommand.Check)]
     [InlineData("/Desarmar@VigiaHudBot", BotCommand.Disarm)]
     public void Reads_the_command_as_telegram_clients_send_it(string text, BotCommand expected) =>
         Assert.Equal(expected, CommandParser.Parse(text));

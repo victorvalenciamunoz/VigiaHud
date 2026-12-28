@@ -4,6 +4,9 @@ using VigiaHud.Core.Motion;
 
 namespace VigiaHud.Core.People;
 
+/// <summary>What came of a look: how sure the model is that there is somebody, 0 to 1, and why it looked.</summary>
+public readonly record struct PersonLook(float Score, LookReason Reason);
+
 /// <summary>
 /// Passes the watch's photos through the person model, one at a time and away from the camera's thread: those with
 /// motion and one a minute in any case (<see cref="LookGate"/>). It leaves a line in the log every so often: how many
@@ -63,9 +66,9 @@ public sealed class PersonScan : IDisposable
     /// <summary>A photo to look at, if nothing else is being looked at. Returns at once.</summary>
     /// <param name="grey">Makes the small grey picture the motion is told from; called on the looking thread.</param>
     /// <param name="picture">Makes the picture, upright; called on the looking thread too, and only if the model is to look.</param>
-    /// <param name="looked">Told how sure the model is that there is somebody, 0 to 1, also on the looking thread; not if it did not look.</param>
+    /// <param name="looked">Told what came of it, also on the looking thread; not if it did not look.</param>
     /// <returns>Whether it was taken; what comes during another look is not.</returns>
-    public bool Offer(Func<LumaImage> grey, Func<RgbImage> picture, Action<float>? looked = null)
+    public bool Offer(Func<LumaImage> grey, Func<RgbImage> picture, Action<PersonLook>? looked = null)
     {
         ArgumentNullException.ThrowIfNull(grey);
         ArgumentNullException.ThrowIfNull(picture);
@@ -100,19 +103,20 @@ public sealed class PersonScan : IDisposable
         look.Wait(StopWait);
     }
 
-    private void Look(Func<LumaImage> grey, Func<RgbImage> picture, Action<float>? looked)
+    private void Look(Func<LumaImage> grey, Func<RgbImage> picture, Action<PersonLook>? looked)
     {
         var took = TimeSpan.Zero;
         float? score = null;
         string? fault = null;
         try
         {
-            if (_wake.Observe(grey(), _clock.GetUtcNow()) != LookReason.None)
+            var reason = _wake.Observe(grey(), _clock.GetUtcNow());
+            if (reason != LookReason.None)
             {
                 var started = _clock.GetTimestamp();
                 var sure = _detector.Score(picture());
                 took = _clock.GetElapsedTime(started);
-                looked?.Invoke(sure);
+                looked?.Invoke(new PersonLook(sure, reason));
                 score = sure;
             }
         }

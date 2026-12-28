@@ -17,6 +17,7 @@ public static class BotTexts
         "/armar: te aviso con una foto si veo a alguien.\n" +
         "/desarmar: sigo vigilando, pero no te aviso.\n" +
         "/estado: batería, cargador, temperatura, tiempo vigilando y si estoy armado.\n" +
+        "/probar: cruza por delante y te digo si te veo desde donde estoy.\n" +
         "/ayuda: esta lista.\n" +
         "/grabar: graba una escena de prueba para ajustar el detector.\n" +
         "Cada mañana te escribo para decirte que sigo vivo. Si un día no llega, algo falla.";
@@ -190,6 +191,25 @@ public static class BotTexts
         : Guard(armed: true, seesPeople);
 
     public const string DisarmedNow = "Desarmado. Sigo vigilando y guardo las fotos en el móvil, pero no te aviso. Escribe /armar antes de irte.";
+
+    /// <summary>The answer to <c>/probar</c>; without a model there is nothing to check.</summary>
+    public static string CheckStarted(bool seesPeople) => seesPeople
+        ? $"Cruza ahora por delante de la cámara, como lo haría alguien que entra. En {Duration(People.PlacementCheck.Length)} te digo si te he visto."
+        : "No puedo hacer la prueba: ahora no sé reconocer personas.";
+
+    /// <summary>How the check went, as the caption of its photo. It speaks of this light only: the model sees badly in the dark.</summary>
+    public static string CheckFinished(People.PlacementResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        return result switch
+        {
+            { Seen: > 0 } => $"Te he visto en {(result.Looked == 1 ? "la única foto" : $"{result.Seen} de las {result.Looked} fotos")} que he mirado. Desde aquí, y con esta luz, puedo avisarte.",
+            { Moved: true } => "Algo se ha movido, pero no he reconocido a nadie: desde aquí no te avisaría. Si la foto está oscura, hace falta más luz; si la persona sale muy pequeña o cortada, cambia el móvil de sitio. Después repite con /probar.",
+            _ => "No se ha movido nada. Mira en la foto si la cámara apunta a donde has cruzado y repite con /probar.",
+        };
+    }
+
+    public const string CheckWithoutCamera = "No he podido hacer la prueba: la cámara no da fotos. Repite con /probar en un minuto.";
 
     /// <summary>The caption of the photo with somebody.</summary>
     public static string SomebodySeen(DateTimeOffset at, TimeZoneInfo zone)

@@ -76,6 +76,7 @@ public sealed class WatchService : Service
     private OnnxNetwork? _personModel;
     private PersonScan? _people;
     private SightingKeeper? _sightings;
+    private readonly PlacementCheck _check = new();
 
     /// <summary>How much a stream frame must turn to stand upright; looked at once a minute, as the phone hardly moves.</summary>
     private volatile int _uprightTurn = 90;
@@ -356,9 +357,10 @@ public sealed class WatchService : Service
     {
         // On the camera's thread: Offer only hands the photo over.
         var (at, sightings) = (_clock!.GetUtcNow(), _sightings);
-        _people?.Offer(grey, () => picture().Turn(_uprightTurn), score =>
+        _people?.Offer(grey, () => picture().Turn(_uprightTurn), look =>
         {
-            if (sightings?.Observe(score, at, () => Upright(jpeg)) is { } sighting)
+            _check.Observe(look, at, () => Upright(jpeg));
+            if (sightings?.Observe(look.Score, at, () => Upright(jpeg)) is { } sighting)
             {
                 TellOwner(sighting);
             }
@@ -501,7 +503,7 @@ public sealed class WatchService : Service
 
         var environment = new AndroidBotEnvironment(_device, () => _clock!.GetUtcNow() - _startedAt, LastFrameAt, () => _people?.IsWorking == true, TakePhotoAsync);
         var client = new TelegramClient(new HttpClient { Timeout = Timeout.InfiniteTimeSpan }, secrets.Token);
-        var runner = new BotRunner(client, secrets.ChatId, environment, new PreferencesBotMemory(), _clock!, _log!, recorder: _recorder);
+        var runner = new BotRunner(client, secrets.ChatId, environment, new PreferencesBotMemory(), _clock!, _log!, recorder: _recorder, check: _check);
         _bot = runner;
         var log = _log!;
         _network = new NetworkWatcher(this, () =>

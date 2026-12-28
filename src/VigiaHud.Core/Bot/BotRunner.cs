@@ -39,8 +39,10 @@ public sealed class BotRunner
     private readonly PowerWatch _power = new();
     private readonly CameraWatch _camera = new();
     private readonly Recorder? _recorder;
+    private readonly PlacementCheck? _check;
 
     /// <param name="recorder">Test recordings for <c>/grabar</c>; without one the bot says it cannot record.</param>
+    /// <param name="check">The check for <c>/probar</c>, fed by the watch; without one the bot says it cannot.</param>
     public BotRunner(
         ITelegramClient client,
         long ownerChatId,
@@ -50,7 +52,8 @@ public sealed class BotRunner
         IWatchLog log,
         TimeOnly? heartbeatAt = null,
         TimeSpan? pollWait = null,
-        Recorder? recorder = null)
+        Recorder? recorder = null,
+        PlacementCheck? check = null)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(environment);
@@ -64,6 +67,7 @@ public sealed class BotRunner
         _clock = clock;
         _log = log;
         _recorder = recorder;
+        _check = check;
         _brain = new BotBrain(ownerChatId);
         _poller = new TelegramPoller(client, clock, log, pollWait);
         _schedule = new DailyHeartbeatSchedule(heartbeatAt ?? DefaultHeartbeatAt, environment.Zone);
@@ -84,6 +88,12 @@ public sealed class BotRunner
     public async Task TellAsync(Sighting sighting, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(sighting);
+        if (_check?.Covers(sighting.At) == true)
+        {
+            _log.Write(LogKind.Info, "people: seen during /probar; its answer tells the owner");
+            return;
+        }
+
         if (!_memory.Armed)
         {
             _log.Write(LogKind.Info, "people: disarmed; owner not told");
@@ -148,6 +158,16 @@ public sealed class BotRunner
                 await _client.SendMessageAsync(_owner, set.Armed ? BotTexts.ArmedNow(_environment.SeesPeople) : BotTexts.DisarmedNow, cancellationToken).ConfigureAwait(false);
                 break;
 
+            case BotDecision.StartCheck:
+                var canCheck = _check is not null && _environment.SeesPeople;
+                if (canCheck)
+                {
+                    _check!.Start(_clock.GetUtcNow());
+                }
+
+                await _client.SendMessageAsync(_owner, BotTexts.CheckStarted(canCheck), cancellationToken).ConfigureAwait(false);
+                break;
+
             case BotDecision.Record record:
                 await _client.SendMessageAsync(_owner, Record(record.Command), cancellationToken).ConfigureAwait(false);
                 break;
@@ -180,6 +200,7 @@ public sealed class BotRunner
         BotDecision.SendPhoto => "/foto",
         BotDecision.SetArmed { Armed: true } => "/armar",
         BotDecision.SetArmed => "/desarmar",
+        BotDecision.StartCheck => "/probar",
         BotDecision.Reply { Text: BotTexts.Help } => "/ayuda",
         BotDecision.Record { Command: RecordingCommand.Stop } => "/grabar parar",
         BotDecision.Record => "/grabar",
@@ -286,6 +307,17 @@ public sealed class BotRunner
                     nap = recording.EndsAt - now;
                 }
 
+                // The loop wakes at least once a minute and a check lasts one, so it is always awake to see the end coming.
+                if (_check?.TakeFinished(now) is { } check)
+                {
+                    await TellAsync(check, cancellationToken).ConfigureAwait(false);
+                }
+
+                if (_check?.EndsAt is { } checkEnds && checkEnds - now < nap)
+                {
+                    nap = checkEnds - now;
+                }
+
                 if (Outbox.Count > 0)
                 {
                     await Outbox.FlushAsync(cancellationToken).ConfigureAwait(false);
@@ -310,6 +342,26 @@ public sealed class BotRunner
                 return;
             }
         }
+    }
+
+    /// <summary>Queues how a check went, with its best photo, or one of now if the model looked at none.</summary>
+    private async Task TellAsync(PlacementResult check, CancellationToken cancellationToken)
+    {
+        var jpeg = check.Jpeg;
+        if (jpeg is null)
+        {
+            try
+            {
+                jpeg = await _environment.TakePhotoAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                _log.Write(LogKind.Error, $"check: no photo: {error.GetType().Name}: {error.Message}");
+            }
+        }
+
+        Outbox.Enqueue(jpeg is null ? BotTexts.CheckWithoutCamera : BotTexts.CheckFinished(check), jpeg);
+        _log.Write(LogKind.Info, $"check: looked={check.Looked} seen={check.Seen} moved={(check.Moved ? "yes" : "no")}");
     }
 
     /// <summary>Queues a camera notice for the owner and leaves a line in the log, which outlives the queue.</summary>

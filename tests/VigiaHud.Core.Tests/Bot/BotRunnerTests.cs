@@ -25,6 +25,7 @@ public sealed class BotRunnerTests : IAsyncDisposable
     private readonly MemoryLog _log = new();
     private readonly FakeEnvironment _environment = new();
     private readonly FakeMemory _memory = new();
+    private readonly PlacementCheck _check = new();
     private readonly CancellationTokenSource _stop = new();
     private SteppingClock _clock = new(NineToday.AddHours(4));
     private readonly string _recordings = Path.Combine(Path.GetTempPath(), "vigiahud-tests", Guid.NewGuid().ToString("N"));
@@ -122,6 +123,67 @@ public sealed class BotRunnerTests : IAsyncDisposable
         Assert.Empty(_telegram.Sent);
         Assert.Equal(0, runner.Outbox.Count);
         Assert.Equal("people: disarmed; owner not told", Assert.Single(_log.Lines).Message);
+    }
+
+    [Fact]
+    public async Task A_check_asks_to_cross_and_a_minute_later_answers_with_the_best_photo()
+    {
+        _memory.LastDailyHeartbeat = NineToday;
+        _telegram.Returns(Messages((Owner, "/probar")));
+
+        Run();
+        await SentAsync(1);
+        var started = _clock.GetUtcNow();
+        _check.Observe(new PersonLook(0.8f, LookReason.Motion), started.AddSeconds(20), () => [1]);
+        await _clock.WaitForTimersAsync(1);
+        _clock.Advance(PlacementCheck.Length);
+        await SentAsync(2);
+
+        Assert.Equal("Cruza ahora por delante de la cámara, como lo haría alguien que entra. En 1 min te digo si te he visto.", _telegram.Sent[0].Text);
+        Assert.Equal("[foto] Te he visto en la única foto que he mirado. Desde aquí, y con esta luz, puedo avisarte.", _telegram.Sent[1].Text);
+        Assert.Contains(_log.Lines, l => l.Message == "check: looked=1 seen=1 moved=yes");
+    }
+
+    [Theory]
+    [InlineData(true, "[foto] No se ha movido nada.")]
+    [InlineData(false, "No he podido hacer la prueba: la cámara no da fotos.")]
+    public async Task A_check_with_nothing_looked_at_shows_the_room_as_it_is_now(bool camera, string start)
+    {
+        _memory.LastDailyHeartbeat = NineToday;
+        _environment.Photo = camera ? _environment.Photo : null;
+        _telegram.Returns(Messages((Owner, "/probar")));
+
+        Run();
+        await SentAsync(1);
+        await _clock.WaitForTimersAsync(1);
+        _clock.Advance(PlacementCheck.Length);
+        await SentAsync(2);
+
+        Assert.StartsWith(start, _telegram.Sent[1].Text);
+    }
+
+    [Fact]
+    public async Task Without_a_model_there_is_no_check()
+    {
+        _memory.LastDailyHeartbeat = NineToday;
+        _environment.SeesPeople = false;
+        _telegram.Returns(Messages((Owner, "/probar")));
+
+        Run();
+        await SentAsync(1);
+
+        Assert.Equal("No puedo hacer la prueba: ahora no sé reconocer personas.", _telegram.Sent[0].Text);
+        Assert.Null(_check.EndsAt);
+    }
+
+    [Fact]
+    public async Task Whoever_is_seen_during_a_check_is_the_owner_trying_and_gets_no_notice()
+    {
+        _check.Start(NineToday);
+
+        await NewRunner().TellAsync(new Sighting(NineToday.AddSeconds(10), [1]), CancellationToken.None);
+
+        Assert.Empty(_telegram.Sent);
     }
 
     [Fact]
@@ -417,7 +479,7 @@ public sealed class BotRunnerTests : IAsyncDisposable
     }
 
     private BotRunner NewRunner(Recorder? recorder = null) =>
-        new(_telegram, Owner, _environment, _memory, _clock, _log, recorder: recorder);
+        new(_telegram, Owner, _environment, _memory, _clock, _log, recorder: recorder, check: _check);
 
     private async Task SentAsync(int count)
     {

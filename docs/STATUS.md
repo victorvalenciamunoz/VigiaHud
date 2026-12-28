@@ -72,6 +72,8 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
 - Aviso por Telegram (DECISIONS 035): si está armado, esa foto sale al momento con "Hay alguien. Lo he visto a las 13:53."; sin
   red espera en la cola. `/armar` y `/desarmar` se recuerdan aunque el móvil se reinicie; de fábrica, armado. `/estado` y el
   mensaje de cada mañana dicen siempre si está armado y si ahora mismo sabe reconocer personas.
+- Comprobación al colocar el móvil (DECISIONS 036): `/probar` pide cruzar y al minuto contesta con la mejor foto y con si se
+  ha visto a alguien. No ajusta nada.
 
 ### Qué falta
 
@@ -111,11 +113,15 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
   - [x] 6.2, segunda parte: el aviso por Telegram, `/armar` y `/desarmar`, en el código (2026-12-28).
   - [ ] 6.3 En el OPPO: instalarlo al acabar la medida de batería del paso 5; cruzar armado y desarmado, ver que la foto llega
     derecha y mirar las guardadas. Que el autor diga si el texto y el tamaño de la foto le valen.
-- [ ] Paso 7 — Comprobación al colocar el móvil, pedida por Telegram.
+- [ ] Paso 7 — Comprobación al colocar el móvil, pedida por Telegram:
+  - [x] 7.1 `/probar`, en el código (2026-12-28, DECISIONS 036).
+  - [ ] 7.2 En el OPPO, junto con el 6.3: probar en un sitio bueno y en uno malo, y que el autor diga si se entiende.
 - [ ] Paso 8 — Juez de la fase: grabaciones de sitios que no se usaron para elegir los valores; tabla aquí.
 
 ### Cómo se validó
 
+- Paso 7.1 (2026-12-28): 15 tests nuevos (`PlacementCheckTests`, `BotRunnerTests`, textos), 489 en verde, solución con 0
+  avisos. Sin probar todavía en el móvil.
 - Paso 6, registro, aviso y armado (2026-12-28): 23 tests nuevos (`SightingKeeperTests`, `PersonScanTests`, `OutboxTests`,
   `BotRunnerTests`, textos), 474 en verde, solución con 0 avisos. Sin probar todavía en el móvil.
 - Paso 5, movimiento delante (2026-12-28): 7 tests nuevos (`LookGateTests`, `PersonScanTests`), 451 en verde, solución con 0

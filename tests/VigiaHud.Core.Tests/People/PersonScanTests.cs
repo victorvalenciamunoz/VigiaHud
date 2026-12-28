@@ -117,7 +117,7 @@ public sealed class PersonScanTests : IDisposable
     [Fact]
     public void Whoever_offers_a_photo_is_told_how_sure_the_model_is_but_only_if_it_looked()
     {
-        var told = new List<float>();
+        var told = new List<PersonLook>();
         _network.Sure = 0.75f;
         foreach (var _ in Enumerable.Range(0, 2))
         {
@@ -125,7 +125,7 @@ public sealed class PersonScanTests : IDisposable
             WaitIdle();
         }
 
-        Assert.Equal([0.75f], told);
+        Assert.Equal([new PersonLook(0.75f, LookReason.Review)], told);
     }
 
     [Fact]

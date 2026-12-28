@@ -14,6 +14,7 @@ public static class CommandParser
         ["/ayuda"] = BotCommand.Help,
         ["/start"] = BotCommand.Help,
         ["/grabar"] = BotCommand.Record,
+        ["/probar"] = BotCommand.Check,
         ["/armar"] = BotCommand.Arm,
         ["/desarmar"] = BotCommand.Disarm,
     };

@@ -644,3 +644,17 @@ Formato: contexto → decisión → alternativas descartadas.
 - Límite: si se arma a distancia con alguien ya a la vista, de esa visita no se avisa.
 - Alternativas: dejarlo para la fase 5 (descartado: en casa molesta y se acabaría silenciando el chat); hacer además una foto
   grande en cada aviso (se decide al ver los primeros).
+
+## 036 — /probar: un minuto para saber si el sitio vale
+- Contexto: la 028 pide que, al colocar el móvil, una prueba por Telegram diga si desde ahí se ve a quien cruza, sin ajustar
+  nada.
+- Cómo: `/probar` pide cruzar por delante y, pasado **un minuto**, contesta con la foto en la que el modelo ha estado más
+  seguro y uno de tres resultados: te he visto (y en cuántas fotos), algo se ha movido pero no he reconocido a nadie, o no se
+  ha movido nada. Los dos últimos dicen qué mirar.
+  - Las fotos pasan por el mismo camino que los avisos, movimiento y modelo: mirar todas daría por bueno un sitio donde el
+    movimiento no salta.
+  - Quien aparece durante la prueba no genera aviso, y vale igual armado o desarmado. Pedirla otra vez empieza de nuevo.
+  - La respuesta habla de "esta luz": de noche el modelo no reconoce a nadie, y una prueba de día no lo dice.
+- Límite: si durante ese minuto entra otra persona, no hay aviso.
+- Alternativas: contestar en cuanto vea a alguien (descartado: no diría en cuántas fotos, que distingue un sitio bueno de uno
+  por los pelos); `/foto` a secas (descartado: enseña la habitación, no si el móvil reconocería a alguien).
