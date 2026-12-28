@@ -80,7 +80,28 @@ encendida y fotos casi negras (1 KB), como en la primera tabla de CPU. Seis vent
 12:15:16	info	people: photos=1 quiet=29 skipped=0 failed=0 mean=299ms max=299ms surest=0%
 ```
 
-Con el objetivo tapado casi nada puede moverse: falta verlo en su sitio, con luz y con alguien cruzando, y medir la batería.
+### En su sitio: batería y gente de verdad
+
+Misma versión, en su sitio, con luz, desenchufado, pantalla apagada, ahorro de batería apagado y leído por wifi:
+
+| Tramo (UTC) | Batería | Fotos miradas por minuto (de 30) |
+|---|---|---|
+| 12:54-13:24 | 58 → 56 % | 2,0 |
+| 13:24-13:54 | 56 → 53 % | 2,7 |
+| 13:54-14:24 | 53 → 49 % | 12,4 |
+| 14:24-14:54 | 49 → 45 % | 12,3 |
+| 14:54-15:24 | 45 → 42 % | 2,4 |
+
+- **6,4 % por hora** en total (16 puntos en 2 h 30 min), frente al 7,6 % mirando todas las fotos. **Pasa del límite de 5,8.**
+- Con poco movimiento (tres tramos, 1 h 30 min), unos **5,3 %/h**; con gente en la habitación (una hora), unos 8 %/h.
+- 0,36-0,37 s por foto; ninguna saltada ni fallida.
+- Al cruzar el autor, `surest` marcó 82 y 87 %. En la última media hora, con la habitación vacía, casi siempre 1 %.
+- En la hora movida marcó casi siempre 50-95 %. Había gente: sale alguien en las seis fotos de muestra de ese rato (una
+  cada 10 min), casi siempre en una mesa al fondo, en el borde de la imagen. Las fotos no están en el repo.
+
+**Cuánto fiarse:** la batería se lee de punto en punto, así que cada tramo de media hora baila unos 2 %/h. El contador de
+carga del móvil (a saltos de 50 mAh) ve menos ahorro: unos 240 mA de media frente a 250 mirando todas; por tramos, unos 200
+con poco movimiento y 300 con gente. La dirección es clara; la cifra exacta, no.
 
 ## Incidente
 

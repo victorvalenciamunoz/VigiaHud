@@ -613,7 +613,8 @@ Formato: contexto → decisión → alternativas descartadas.
   grabaciones con las que se eligió, de un solo sitio: el paso 8 lo comprueba con otras.
 - Cómo: `LookGate` (Core) es el mismo en la consola y en el móvil. `PersonScan` lo consulta fuera del hilo de la cámara, y la
   foto en color solo se prepara si se va a mirar.
-- Medido en el OPPO: la app baja del 33-35 % al 18-21 % de un núcleo. Falta la batería.
+- Medido en el OPPO: la app baja del 33-35 % al 18-21 % de un núcleo. Batería, en su sitio: **6,4 %/h** de media, unos 5,3 con
+  la habitación tranquila y unos 8 con gente dentro. La media pasa del límite de 5,8 de la 024; falta que el autor diga si vale.
 - Alternativas: mirar una foto cada 4-5 s sin movimiento (descartado: gasta siempre y puede perder a quien cruza rápido);
   seguir cada 2 s (descartado: unas 13 h sin luz); seguir mirando 4 o 10 s después del último movimiento (descartado: no
   añadió ninguna foto con alguien y sube las fotos sin nadie miradas del 35 al 45-56 %).

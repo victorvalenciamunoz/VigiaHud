@@ -105,13 +105,14 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
     casi siempre y 69-91 % en 6 minutos sueltos: probablemente gente de verdad, según el autor; sin foto guardada no se puede confirmar.
   - [x] El autor decide: movimiento delante, con una foto de repaso cada minuto (2026-12-28, DECISIONS 033). La app baja al
     18-21 % de un núcleo, dentro del límite.
-  - [ ] Batería con el movimiento delante, en las mismas condiciones que la de 7,6 %/h.
-  - [ ] En su sitio y con luz: cruzar por delante y ver que despierta al modelo, y cuántas fotos mira en una habitación vacía.
+  - [x] Batería con el movimiento delante (2026-12-28): 6,4 %/h; unos 5,3 con la habitación tranquila y unos 8 con gente.
+  - [ ] El autor decide si le vale, porque la media pasa del límite de 5,8 %/h.
+  - [x] En su sitio y con luz (2026-12-28): al cruzar el autor, 82-87 %; sin movimiento, solo la foto de repaso de cada minuto.
 - [ ] Paso 6 — En la vigilancia: movimiento, modelo y cooldown; primero solo registro y foto guardada, después el aviso:
   - [x] 6.1 Registro y foto guardada, en el código (2026-12-28).
   - [x] 6.2, primera parte: un aviso por visita (decidido por el autor) y la cola del bot admite fotos (2026-12-28).
   - [x] 6.2, segunda parte: el aviso por Telegram, `/armar` y `/desarmar`, en el código (2026-12-28).
-  - [ ] 6.3 En el OPPO: instalarlo al acabar la medida de batería del paso 5; cruzar armado y desarmado, ver que la foto llega
+  - [ ] 6.3 En el OPPO (instalado el 2026-12-28): cruzar armado y desarmado, ver que la foto llega
     derecha y mirar las guardadas. Que el autor diga si el texto y el tamaño de la foto le valen.
 - [ ] Paso 7 — Comprobación al colocar el móvil, pedida por Telegram:
   - [x] 7.1 `/probar`, en el código (2026-12-28, DECISIONS 036).
@@ -127,6 +128,9 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
 - Paso 5, movimiento delante (2026-12-28): 7 tests nuevos (`LookGateTests`, `PersonScanTests`), 451 en verde, solución con 0
   avisos. En las grabaciones, a una foto cada 2 s, ve las mismas visitas y fotos que mirándolas todas; en la vacía mira 1 de
   30. Instalado en el OPPO por wifi sin perder datos: 1 foto mirada y 29 quietas por minuto, con el objetivo tapado.
+- Paso 5, batería con el movimiento delante (2026-12-28): 2 h 30 min en su sitio, del 58 al 42 %, sin una foto saltada ni
+  fallida. En la hora con más detecciones había gente de verdad, según las fotos de muestra. Después, instalada por wifi la versión
+  de los pasos 6 y 7 sin perder datos.
 - Paso 5, batería (2026-12-28): 2 h 30 min desenchufado con la pantalla apagada, del 55 al 36 %; 150 minutos seguidos sin
   una foto saltada ni fallida. Leída por wifi cada media hora y comprobada con los latidos del registro. Sin código nuevo.
 - Paso 5, tiempo y CPU (2026-12-28): 11 tests nuevos (`PersonScanTests` y colores de la cámara), 444 en verde, solución con 0
