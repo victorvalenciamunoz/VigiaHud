@@ -108,12 +108,12 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
   - [x] Batería con el movimiento delante (2026-12-28): 6,4 %/h; unos 5,3 con la habitación tranquila y unos 8 con gente.
   - [ ] El autor decide si le vale, porque la media pasa del límite de 5,8 %/h.
   - [x] En su sitio y con luz (2026-12-28): al cruzar el autor, 82-87 %; sin movimiento, solo la foto de repaso de cada minuto.
-- [ ] Paso 6 — En la vigilancia: movimiento, modelo y cooldown; primero solo registro y foto guardada, después el aviso:
+- [x] Paso 6 — En la vigilancia: movimiento, modelo y cooldown; primero solo registro y foto guardada, después el aviso:
   - [x] 6.1 Registro y foto guardada, en el código (2026-12-28).
   - [x] 6.2, primera parte: un aviso por visita (decidido por el autor) y la cola del bot admite fotos (2026-12-28).
   - [x] 6.2, segunda parte: el aviso por Telegram, `/armar` y `/desarmar`, en el código (2026-12-28).
-  - [ ] 6.3 En el OPPO (instalado el 2026-12-28): cruzar armado y desarmado, ver que la foto llega
-    derecha y mirar las guardadas. Que el autor diga si el texto y el tamaño de la foto le valen.
+  - [x] 6.3 En el OPPO (2026-12-28): armado, aviso con la foto derecha; desarmado, foto guardada y ningún aviso. El autor da por
+    buenos el texto y el tamaño de la foto.
 - [ ] Paso 7 — Comprobación al colocar el móvil, pedida por Telegram:
   - [x] 7.1 `/probar`, en el código (2026-12-28, DECISIONS 036).
   - [ ] 7.2 En el OPPO, junto con el 6.3: probar en un sitio bueno y en uno malo, y que el autor diga si se entiende.
@@ -124,7 +124,8 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
 - Paso 7.1 (2026-12-28): 15 tests nuevos (`PlacementCheckTests`, `BotRunnerTests`, textos), 489 en verde, solución con 0
   avisos. Sin probar todavía en el móvil.
 - Paso 6, registro, aviso y armado (2026-12-28): 23 tests nuevos (`SightingKeeperTests`, `PersonScanTests`, `OutboxTests`,
-  `BotRunnerTests`, textos), 474 en verde, solución con 0 avisos. Sin probar todavía en el móvil.
+  `BotRunnerTests`, textos), 474 en verde, solución con 0 avisos. En el OPPO: armado, visto al 85 % y avisado en menos
+  de 1 s; desarmado, visto al 81 %, foto guardada y `disarmed; owner not told`. Dos cruces con 2 min entre ellos, un solo aviso.
 - Paso 5, movimiento delante (2026-12-28): 7 tests nuevos (`LookGateTests`, `PersonScanTests`), 451 en verde, solución con 0
   avisos. En las grabaciones, a una foto cada 2 s, ve las mismas visitas y fotos que mirándolas todas; en la vacía mira 1 de
   30. Instalado en el OPPO por wifi sin perder datos: 1 foto mirada y 29 quietas por minuto, con el objetivo tapado.
