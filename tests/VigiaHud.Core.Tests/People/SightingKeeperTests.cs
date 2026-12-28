@@ -48,15 +48,27 @@ public sealed class SightingKeeperTests : IDisposable
     }
 
     [Fact]
-    public void Whoever_stays_counts_again_only_after_the_cooldown()
+    public void Whoever_stays_an_hour_is_one_visit_even_if_seen_only_now_and_then()
     {
-        var kept = Enumerable.Range(0, 121).Where(i => _keeper.Observe(0.9f, Start.AddSeconds(2 * i), [1]));
+        var kept = Enumerable.Range(0, 60).Where(minute => _keeper.Observe(minute % 4 == 0 ? 0.9f : 0.1f, Start.AddMinutes(minute), [1]));
 
-        Assert.Equal([0, 60, 120], kept);
+        Assert.Equal([0], kept);
+    }
+
+    [Theory]
+    [InlineData(299, false)]
+    [InlineData(300, true)]
+    public void A_visit_is_over_five_minutes_after_the_last_time_somebody_was_seen(int secondsLater, bool another)
+    {
+        _keeper.Observe(0.9f, Start, [1]);
+        var lastSeen = Start.AddMinutes(3);
+        _keeper.Observe(0.9f, lastSeen, [1]);
+
+        Assert.Equal(another, _keeper.Observe(0.9f, lastSeen.AddSeconds(secondsLater), [1]));
     }
 
     [Fact]
-    public void An_unsure_photo_does_not_start_the_cooldown()
+    public void An_unsure_photo_does_not_start_a_visit()
     {
         _keeper.Observe(0.3f, Start, [1]);
 

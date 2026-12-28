@@ -83,6 +83,21 @@ public class OutboxTests
     }
 
     [Fact]
+    public async Task A_photo_waits_its_turn_without_network_and_says_when_it_was_taken()
+    {
+        var outbox = NewOutbox();
+        outbox.Enqueue("uno");
+        outbox.Enqueue("Hay alguien.", [1, 2, 3]);
+        _telegram.FailsToSend(new TelegramUnavailableException("sendMessage: No such host is known."));
+        await outbox.FlushAsync(CancellationToken.None);
+        _clock.Advance(TimeSpan.FromMinutes(95));
+
+        Assert.Equal(2, await outbox.FlushAsync(CancellationToken.None));
+
+        Assert.Equal("[foto] (Con retraso: es de hoy a las 11:00.)\nHay alguien.", _telegram.Sent[1].Text);
+    }
+
+    [Fact]
     public async Task When_full_the_oldest_gives_way_with_a_line_in_the_log()
     {
         var outbox = NewOutbox(capacity: 2);

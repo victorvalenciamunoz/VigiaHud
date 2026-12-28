@@ -617,3 +617,14 @@ Formato: contexto → decisión → alternativas descartadas.
 - Alternativas: mirar una foto cada 4-5 s sin movimiento (descartado: gasta siempre y puede perder a quien cruza rápido);
   seguir cada 2 s (descartado: unas 13 h sin luz); seguir mirando 4 o 10 s después del último movimiento (descartado: no
   añadió ninguna foto con alguien y sube las fotos sin nadie miradas del 35 al 45-56 %).
+
+## 034 — Un aviso por visita
+- Contexto: el juez usa un cooldown provisional de 2 min (027). Con esa regla, alguien que se quedara 11 minutos a la vista
+  daría 5 o 6 avisos.
+- Decisión (del autor, 2026-12-28): **un aviso por visita**. Se avisa al ver a alguien y se calla mientras se le siga viendo;
+  la visita acaba tras **5 min sin ver a nadie**.
+- Cómo: `SightingKeeper` cuenta los 5 min desde la última vez que se vio a alguien, no desde el aviso. Quien se queda quieto
+  solo se mira una vez por minuto (033), así que aguanta unas cuantas fotos en las que el modelo no lo reconozca.
+- Límite: si uno se va y otro entra antes de 5 min, del segundo no se avisa.
+- El aviso irá por la cola del bot (`Outbox`), que ahora admite fotos: sin red espera y sale luego con su hora.
+- Alternativas: un recordatorio cada 15 min mientras siga alguien; un aviso cada 2 min (descartadas por el autor).
