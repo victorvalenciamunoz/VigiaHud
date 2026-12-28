@@ -97,7 +97,7 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
   - [x] Comparar opciones y pasar D-FINE-N y YOLOX (Nano y Tiny) por las 8 grabaciones con `personas` (2026-12-27).
   - [x] El autor elige YOLOX-Nano (2026-12-27).
   - [x] Pasarlo de la consola a Core, con sus tests (2026-12-28, DECISIONS 031).
-- [ ] Paso 5 — El modelo en el OPPO: cuánto tarda y cuánto gasta. El límite era 5,8 %/h y la app por debajo del 25 % de
+- [x] Paso 5 — El modelo en el OPPO: cuánto tarda y cuánto gasta. El límite era 5,8 %/h y la app por debajo del 25 % de
   un núcleo (DECISIONS 024); con esa medida se revisa y se decide si el movimiento hace falta.
   - [x] Motor en la app, tiempo y CPU (2026-12-28): 0,29 s por foto; la app pasa del 17-19 % al 34-35 % de un núcleo.
   - [x] Batería con el modelo cada 2 s (2026-12-28): 7,6 %/h, por encima del límite; la app, al 38 % de un núcleo.
@@ -106,7 +106,7 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
   - [x] El autor decide: movimiento delante, con una foto de repaso cada minuto (2026-12-28, DECISIONS 033). La app baja al
     18-21 % de un núcleo, dentro del límite.
   - [x] Batería con el movimiento delante (2026-12-28): 6,4 %/h; unos 5,3 con la habitación tranquila y unos 8 con gente.
-  - [ ] El autor decide si le vale, porque la media pasa del límite de 5,8 %/h.
+  - [x] El autor da por bueno el gasto, aunque la media pase del límite de 5,8 %/h (2026-12-28).
   - [x] En su sitio y con luz (2026-12-28): al cruzar el autor, 82-87 %; sin movimiento, solo la foto de repaso de cada minuto.
 - [x] Paso 6 — En la vigilancia: movimiento, modelo y cooldown; primero solo registro y foto guardada, después el aviso:
   - [x] 6.1 Registro y foto guardada, en el código (2026-12-28).
@@ -118,6 +118,9 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
   - [x] 7.1 `/probar`, en el código (2026-12-28, DECISIONS 036).
   - [x] 7.2 En el OPPO (2026-12-28): en un sitio bueno dice que sí y en uno malo que no.
 - [ ] Paso 8 — Juez de la fase: grabaciones de sitios que no se usaron para elegir los valores; tabla aquí.
+
+**Para seguir (2026-12-28):** lo siguiente que no depende del autor son los fallos pequeños de la revisión (más abajo). El OPPO
+tiene instalada en Release la versión de `fa3ef52`; se actualiza solo con `adb install -r` (`MOVIL.md`, 6 y 7).
 
 ### Cómo se validó
 
