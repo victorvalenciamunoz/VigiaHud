@@ -586,7 +586,8 @@ Formato: contexto → decisión → alternativas descartadas.
   - `PersonScan` (Core) mira una foto cada vez fuera del hilo de la cámara, salta las que lleguen mientras tanto y deja
     una línea `people:` por minuto. Sin el fichero del modelo en el móvil, o si falla, la vigilancia sigue igual.
 - Medido en el OPPO (`verificacion/2026-12-28-fase3-paso5-modelo-en-el-movil.md`): 0,29 s por foto y 34-35 % de un núcleo
-  mirando una foto cada 2 s, frente a 17-19 % sin modelo. Pasa del 25 % de la 024. Falta la batería.
+  mirando una foto cada 2 s, frente a 17-19 % sin modelo. Desenchufado y con la
+  pantalla apagada, 0,38 s, 38 % y **7,6 % de batería por hora**. Pasa de los dos límites de la 024 (25 % y 5,8 %/h).
 - Alternativas: la 1.32.0 con la telemetría apagada (`ORT_DISABLE_TELEMETRY` y quitar el componente: depende de que nadie
   cambie el nombre de un ajuste); compilar ONNX Runtime sin ella (horas de compilación y mantenerlo); XNNPACK, su motor
   para móviles (15 % más rápido, sin ahorro claro de CPU y con una pieza más).

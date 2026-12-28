@@ -92,6 +92,15 @@ adb push yolox_nano.onnx /data/local/tmp/
 adb shell "chmod 644 /data/local/tmp/yolox_nano.onnx; run-as com.vigiahud.app mkdir -p files/models; run-as com.vigiahud.app cp /data/local/tmp/yolox_nano.onnx files/models/; rm /data/local/tmp/yolox_nano.onnx"
 ```
 
+## 7. Medir sin cable
+
+Con el cable puesto el móvil se carga y no se puede medir la batería. Con el móvil conectado por USB y en la misma wifi que
+el PC, `adb tcpip 5555` y después `adb connect <ip del móvil>:5555`; ya se puede desenchufar. Dura hasta que el móvil se
+reinicie. Mientras está activo, cualquiera en esa wifi puede pedir conectarse: `adb usb` lo apaga al acabar.
+
+Antes de medir, mirar que el Modo Ahorro de Batería esté apagado (`adb shell settings get global low_power` da `0`). ColorOS
+lo enciende solo al 30 %, y con él puesto no deja poner el candado de la app.
+
 ## Plan B si el juez de 24 h falla
 
 Si con todo lo anterior el registro muestra huecos mayores de un minuto, la alternativa documentada en `PLAN.md` es

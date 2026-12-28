@@ -1,6 +1,6 @@
-# Fase 3 · paso 5: YOLOX-Nano en el OPPO, tiempo y CPU (2026-12-28)
+# Fase 3 · paso 5: YOLOX-Nano en el OPPO, tiempo, CPU y batería (2026-12-28)
 
-OPPO A5 2020 enchufado al PC, pantalla encendida, ONNX Runtime 1.28.0. Falta la batería.
+OPPO A5 2020, ONNX Runtime 1.28.0. Tiempos y CPU con el móvil enchufado al PC y la pantalla encendida, salvo donde se dice.
 
 ## Tiempo por foto según la configuración
 
@@ -37,11 +37,32 @@ Con una foto cada 2 s en vez de seguidas, los tiempos suben entre 10 y 30 ms.
 
 Memoria: 165 MB. Conexiones de la app en 30 s: una, con Telegram.
 
-## Falta
+## Batería y CPU sin cable
 
-- **Batería:** con el cable puesto no se puede medir. Hace falta tenerlo desenchufado unas horas.
-- **Que vea a alguien en el móvil:** las fotos salían casi negras (1 KB), así que `surest=0%` no dice nada. Hace falta
-  cruzar por delante con luz.
+Versión Release, el modelo mirando una foto cada 2 s, pantalla apagada, ahorro de batería apagado, conectado por wifi.
+
+| Hora (UTC) | Batería | Temperatura |
+|---|---|---|
+| 08:51 | 55 % | 28,5 °C |
+| 09:21 | 52 % | 25,0 °C |
+| 09:51 | 48 % | 25,1 °C |
+| 10:21 | 44 % | 25,7 °C |
+| 10:51 | 40 % | 25,6 °C |
+| 11:21 | 36 % | 25,7 °C |
+
+- **7,6 % por hora** (19 puntos en 2 h 30 min), unas 13 h desde el 100 %. El límite era 5,8 %/h.
+- CPU en ese estado: la app 38-39 % de un núcleo, el proveedor de cámara 114-116 %, `cameraserver` 11 %.
+- 0,38 s por foto de media (0,29 s enchufado con la pantalla encendida). En 150 minutos, ninguna saltada ni fallida.
+
+**Lo que no dice:** cuánto de ese gasto es del modelo. La referencia de 5,3 %/h es de noviembre, en Debug, de noche y sin
+apuntar si el ahorro de batería estaba puesto. Falta repetir la medida con esta versión sin mirar fotos.
+
+## Ver a alguien
+
+Al cruzar el autor por delante, con luz, `surest` marcó 95 % en ese minuto y 76 % en el siguiente.
+
+En los 149 minutos de la medida con el móvil ya quieto, `surest` se quedó en 1-3 % en 143 y subió a 69-91 % en 6 sueltos. La app aún no
+guarda la foto que lo provoca, así que el registro no dice si pasó alguien o son falsas alarmas.
 
 ## Incidente
 
