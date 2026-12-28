@@ -7,8 +7,8 @@ namespace VigiaHud.Core.People;
 /// <summary>
 /// Passes the watch's photos through the person model, one at a time and away from the camera's thread: those with
 /// motion and one a minute in any case (<see cref="LookGate"/>). It leaves a line in the log every so often: how many
-/// photos were looked at, how many had nothing moving, how long each look took and the surest one. Only numbers for
-/// now: what the watch does about it is step 6. It can never hold the watch back: a photo that comes while another is being looked
+/// photos were looked at, how many had nothing moving, how long each look took and the surest one. What the watch does
+/// about it is up to whoever offers the photo. It can never hold the watch back: a photo that comes while another is being looked
 /// at is skipped, and a fault is counted and logged.
 /// </summary>
 public sealed class PersonScan : IDisposable
@@ -60,8 +60,9 @@ public sealed class PersonScan : IDisposable
     /// <summary>A photo to look at, if nothing else is being looked at. Returns at once.</summary>
     /// <param name="grey">Makes the small grey picture the motion is told from; called on the looking thread.</param>
     /// <param name="picture">Makes the picture, upright; called on the looking thread too, and only if the model is to look.</param>
+    /// <param name="looked">Told how sure the model is that there is somebody, 0 to 1, also on the looking thread; not if it did not look.</param>
     /// <returns>Whether it was taken; what comes during another look is not.</returns>
-    public bool Offer(Func<LumaImage> grey, Func<RgbImage> picture)
+    public bool Offer(Func<LumaImage> grey, Func<RgbImage> picture, Action<float>? looked = null)
     {
         ArgumentNullException.ThrowIfNull(grey);
         ArgumentNullException.ThrowIfNull(picture);
@@ -78,7 +79,7 @@ public sealed class PersonScan : IDisposable
                 return false;
             }
 
-            _look = Task.Run(() => Look(grey, picture));
+            _look = Task.Run(() => Look(grey, picture, looked));
             return true;
         }
     }
@@ -96,7 +97,7 @@ public sealed class PersonScan : IDisposable
         look.Wait(StopWait);
     }
 
-    private void Look(Func<LumaImage> grey, Func<RgbImage> picture)
+    private void Look(Func<LumaImage> grey, Func<RgbImage> picture, Action<float>? looked)
     {
         var took = TimeSpan.Zero;
         float? score = null;
@@ -106,8 +107,10 @@ public sealed class PersonScan : IDisposable
             if (_wake.Observe(grey(), _clock.GetUtcNow()) != LookReason.None)
             {
                 var started = _clock.GetTimestamp();
-                score = _detector.Score(picture());
+                var sure = _detector.Score(picture());
                 took = _clock.GetElapsedTime(started);
+                looked?.Invoke(sure);
+                score = sure;
             }
         }
         catch (Exception error)
@@ -118,12 +121,12 @@ public sealed class PersonScan : IDisposable
         string? report = null;
         lock (_gate)
         {
-            if (score is { } sure)
+            if (score is { } seen)
             {
                 _photos++;
                 _total += took;
                 _longest = took > _longest ? took : _longest;
-                _surest = Math.Max(_surest, sure);
+                _surest = Math.Max(_surest, seen);
             }
             else if (fault is null)
             {
@@ -146,7 +149,7 @@ public sealed class PersonScan : IDisposable
 
         if (fault is not null)
         {
-            _log.Write(LogKind.Error, $"people: photo not looked at: {fault}");
+            _log.Write(LogKind.Error, $"people: photo failed: {fault}");
         }
 
         if (report is not null)

@@ -37,6 +37,9 @@ public sealed class WatchService : Service
     /// <summary>Under the app's files, where <c>scripts/pull-recordings.ps1</c> looks for them.</summary>
     public const string RecordingsDirectory = "recordings";
 
+    /// <summary>Under the app's files: the photos with somebody, apart from the periodic ones so neither pushes the other out.</summary>
+    private const string PeopleDirectory = "people";
+
     /// <summary>Long enough to outlast a missed minute or two, short enough that a forgotten lock dies on its own.</summary>
     private static readonly TimeSpan WakeLockHold = TimeSpan.FromMinutes(15);
 
@@ -72,6 +75,7 @@ public sealed class WatchService : Service
     private Recorder? _recorder;
     private OnnxNetwork? _personModel;
     private PersonScan? _people;
+    private SightingKeeper? _sightings;
 
     /// <summary>How much a stream frame must turn to stand upright; looked at once a minute, as the phone hardly moves.</summary>
     private volatile int _uprightTurn = 90;
@@ -295,6 +299,7 @@ public sealed class WatchService : Service
         {
             var loading = System.Diagnostics.Stopwatch.StartNew();
             _personModel = new OnnxNetwork(path, PersonModelThreads);
+            _sightings = new SightingKeeper(new SnapshotStore(Path.Combine(FilesDir!.AbsolutePath, PeopleDirectory), MaxSnapshots), _log!);
             _people = new PersonScan(new YoloxPersonDetector(_personModel), _clock!, _log!);
             _log!.Write(LogKind.Info, $"people: model ready in {loading.ElapsedMilliseconds} ms");
             ReadUprightTurn();
@@ -349,7 +354,8 @@ public sealed class WatchService : Service
     private void OnFrame(byte[] jpeg, Func<LumaImage> grey, Func<RgbImage> picture)
     {
         // On the camera's thread: Offer only hands the photo over.
-        _people?.Offer(grey, () => picture().Turn(_uprightTurn));
+        var (at, sightings) = (_clock!.GetUtcNow(), _sightings);
+        _people?.Offer(grey, () => picture().Turn(_uprightTurn), score => sightings?.Observe(score, at, jpeg));
         _main.Post(() => OnFrame(jpeg));
     }
 

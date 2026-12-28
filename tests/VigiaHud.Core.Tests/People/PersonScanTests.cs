@@ -77,7 +77,7 @@ public sealed class PersonScanTests : IDisposable
 
         Assert.Equal(
             [
-                (LogKind.Error, "people: photo not looked at: InvalidOperationException: boom"),
+                (LogKind.Error, "people: photo failed: InvalidOperationException: boom"),
                 (LogKind.Info, "people: photos=1 quiet=0 skipped=0 failed=2 mean=100ms max=100ms surest=50%"),
             ],
             _log.Lines);
@@ -109,6 +109,36 @@ public sealed class PersonScanTests : IDisposable
         OfferStill(() => throw new InvalidOperationException("not to be made"));
 
         Assert.StartsWith("people: photos=4 quiet=1 skipped=0 failed=0", Assert.Single(_log.Lines).Message);
+    }
+
+    [Fact]
+    public void Whoever_offers_a_photo_is_told_how_sure_the_model_is_but_only_if_it_looked()
+    {
+        var told = new List<float>();
+        _network.Sure = 0.75f;
+        foreach (var _ in Enumerable.Range(0, 2))
+        {
+            Assert.True(_scan.Offer(() => Wall(seed: 1), Picture, told.Add)); // the second one has nothing moving
+            WaitIdle();
+        }
+
+        Assert.Equal([0.75f], told);
+    }
+
+    [Fact]
+    public void A_fault_in_what_is_done_about_it_does_not_stop_the_next_photos()
+    {
+        Assert.True(_scan.Offer(Moving, Picture, _ => throw new InvalidOperationException("boom")));
+        WaitIdle();
+        _clock.Advance(TimeSpan.FromMinutes(1));
+        Look(tookMs: 100, sure: 0.5f);
+
+        Assert.Equal(
+            [
+                (LogKind.Error, "people: photo failed: InvalidOperationException: boom"),
+                (LogKind.Info, "people: photos=1 quiet=0 skipped=0 failed=1 mean=100ms max=100ms surest=50%"),
+            ],
+            _log.Lines);
     }
 
     [Fact]
