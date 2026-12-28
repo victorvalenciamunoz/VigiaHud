@@ -81,7 +81,7 @@ public sealed class BotRunner
     {
         _log.Write(LogKind.Info, "telegram: bot started");
         await Task.WhenAll(
-            _poller.RunAsync(HandleAsync, ReconnectedAsync, cancellationToken),
+            _poller.RunAsync(HandleAsync, ReconnectedAsync, GaveUpAsync, cancellationToken),
             ClockAsync(cancellationToken)).ConfigureAwait(false);
     }
 
@@ -131,6 +131,20 @@ public sealed class BotRunner
         _log.Write(LogKind.Info, $"telegram: answered {Asked(decision)}");
 
         // The owner just reached us: Telegram works, a good moment for what was waiting.
+        await Outbox.FlushAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>An answer that would not go out: the owner hears it instead of waiting for it (DECISIONS 031).</summary>
+    private async Task GaveUpAsync(IncomingMessage message, CancellationToken cancellationToken)
+    {
+        var decision = _brain.Decide(message);
+        if (decision is BotDecision.Ignore)
+        {
+            return;
+        }
+
+        var asked = Asked(decision) is ['/', ..] command ? command : null;
+        Outbox.Enqueue(BotTexts.NotAnswered(asked, message.SentAt, _clock.GetUtcNow(), _environment.Zone));
         await Outbox.FlushAsync(cancellationToken).ConfigureAwait(false);
     }
 

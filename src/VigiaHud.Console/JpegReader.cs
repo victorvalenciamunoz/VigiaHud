@@ -1,13 +1,13 @@
 using System.Runtime.InteropServices;
+using VigiaHud.Core.People;
 
 namespace VigiaHud.Console;
 
 /// <summary>
-/// A colour picture, three bytes per pixel (red, green, blue), row after row: what the person models look at. The
-/// JPEGs of the recordings are decoded with GDI+, which every Windows has, so trying models needs no image package
+/// Decodes the JPEGs of the recordings with GDI+, which every Windows has, so trying models needs no image package
 /// (DECISIONS 029). Windows only, as the owner's PC; on the phone the colours come straight from the camera.
 /// </summary>
-public sealed class ColorImage(int width, int height, byte[] rgb)
+public static class JpegReader
 {
     private const int PixelFormat24BppRgb = 0x21808;
     private const int LockForReading = 1;
@@ -19,13 +19,7 @@ public sealed class ColorImage(int width, int height, byte[] rgb)
         return token;
     });
 
-    public int Width { get; } = width;
-
-    public int Height { get; } = height;
-
-    public byte[] Rgb { get; } = rgb;
-
-    public static ColorImage FromJpeg(byte[] jpeg)
+    public static RgbImage Read(byte[] jpeg)
     {
         ArgumentNullException.ThrowIfNull(jpeg);
         if (!OperatingSystem.IsWindows())
@@ -64,7 +58,7 @@ public sealed class ColorImage(int width, int height, byte[] rgb)
                     }
                 }
 
-                return new ColorImage(width, height, rgb);
+                return new RgbImage(width, height, rgb);
             }
             finally
             {
@@ -80,34 +74,6 @@ public sealed class ColorImage(int width, int height, byte[] rgb)
 
             Marshal.Release(stream);
         }
-    }
-
-    /// <summary>Turned clockwise by 0, 90, 180 or 270 degrees: the models know people standing up, not lying down.</summary>
-    public ColorImage Turn(int degrees)
-    {
-        if (degrees == 0)
-        {
-            return this;
-        }
-
-        var (width, height) = degrees == 180 ? (Width, Height) : (Height, Width);
-        var turned = new byte[Rgb.Length];
-        for (var y = 0; y < Height; y++)
-        {
-            for (var x = 0; x < Width; x++)
-            {
-                var (toX, toY) = degrees switch
-                {
-                    90 => (Height - 1 - y, x),
-                    180 => (Width - 1 - x, Height - 1 - y),
-                    270 => (y, Width - 1 - x),
-                    _ => throw new ArgumentOutOfRangeException(nameof(degrees), degrees, "A quarter turn."),
-                };
-                Rgb.AsSpan(((y * Width) + x) * 3, 3).CopyTo(turned.AsSpan(((toY * width) + toX) * 3));
-            }
-        }
-
-        return new ColorImage(width, height, turned);
     }
 
     private static void Check(int status)

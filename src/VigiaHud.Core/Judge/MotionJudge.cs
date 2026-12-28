@@ -99,26 +99,40 @@ public static class MotionJudge
 
     /// <summary>
     /// Where motion counts for each stretch: from <see cref="JudgeSettings.Lead"/> before it to
-    /// <see cref="JudgeSettings.Trail"/> after its last second, but never reaching back into the stretch before, so
-    /// two visits close together do not share the same motion (seen in persona-cruza, 2026-11-07).
+    /// <see cref="JudgeSettings.Trail"/> after its last second, but reaching neither back into the window of the stretch
+    /// before nor on into the next stretch, so two visits close together do not share the same motion (seen in
+    /// persona-cruza, 2026-11-07; the second half, in the review of 2026-12-27). The seconds of a stretch itself always
+    /// count for it, even if the labels overlap.
     /// </summary>
     private static List<(PersonInterval Person, TimeSpan From, TimeSpan To)> Windows(IReadOnlyList<PersonInterval> people, JudgeSettings judge)
     {
         var windows = new List<(PersonInterval, TimeSpan, TimeSpan)>();
+        var ordered = people.OrderBy(p => p.Start).ToList();
         TimeSpan? previousEnd = null;
-        foreach (var person in people.OrderBy(p => p.Start))
+        for (var i = 0; i < ordered.Count; i++)
         {
+            var person = ordered[i];
             var from = person.Start - judge.Lead;
             if (previousEnd is { } end && end > from)
             {
-                from = TimeSpan.FromTicks(Math.Min(end.Ticks, person.Start.Ticks));
+                from = Min(end, person.Start);
             }
 
-            var to = person.End + TimeSpan.FromSeconds(1) + judge.Trail;
+            var gone = person.End + TimeSpan.FromSeconds(1);
+            var to = gone + judge.Trail;
+            if (i + 1 < ordered.Count && ordered[i + 1].Start < to)
+            {
+                to = Max(ordered[i + 1].Start, gone);
+            }
+
             windows.Add((person, from, to));
             previousEnd = to;
         }
 
         return windows;
     }
+
+    private static TimeSpan Min(TimeSpan a, TimeSpan b) => a < b ? a : b;
+
+    private static TimeSpan Max(TimeSpan a, TimeSpan b) => a > b ? a : b;
 }

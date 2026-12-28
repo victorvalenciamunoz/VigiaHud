@@ -553,3 +553,19 @@ Formato: contexto → decisión → alternativas descartadas.
 - Alternativas: avisar antes de 5 min (descartado: una reapertura o abrir la app de cámara un momento daría avisos);
   reiniciar la app entera ante un atasco (se deja para si reabrir no basta); arrancar el bot sin cámara cuando falta el
   permiso (posible en Android 10, no en 14; el permiso solo se pierde si alguien lo quita a mano).
+
+## 031 — Una respuesta se intenta tres veces, y el detector de personas vive en Core sin el motor
+- Contexto: un `/foto` que no lograba enviarse se repetía sin fin y bloqueaba los comandos de detrás (revisión del
+  2026-12-27). Aparte, YOLOX-Nano ya está elegido (029) y su código de prueba en la consola tenía que pasar a Core.
+- Decisión, respuestas: cada mensaje se intenta **3 veces**; después se salta, queda en el registro y el dueño recibe "No
+  he podido contestar a tu /foto de hoy a las 13:00: lo he intentado 3 veces. Pídemelo otra vez.". Cada intento exige que
+  Telegram acabe de contestar al sondeo, así que un corte largo de red no los gasta. Completa la 018.
+- Decisión, detector:
+  - `YoloxPersonDetector` (Core) prepara la foto y lee la respuesta. El motor queda detrás de `INeuralNetwork`: Core sigue
+    sin paquetes, los tests usan una red falsa y `OnnxNetwork` (consola) es el único que conoce ONNX Runtime. En el paso 5
+    la app tendrá el suyo.
+  - Solo YOLOX: D-FINE-N sale de la consola, porque perdió en la 029. Está en el historial de git (`02a69b2`).
+  - Una respuesta que no es un número, o de otro tamaño, es un fallo y no "no hay nadie".
+- Alternativas: ONNX Runtime en Core (descartado: arrastraría el motor a los tests y al CI sin ganar nada; si la app y la
+  consola acaban con el mismo adaptador, se revisa); reintentar la foto en segundo plano mientras se atienden otros
+  comandos (más piezas para un caso raro).

@@ -46,6 +46,14 @@ public static class BotTexts
 
     public const string CameraNotReady = "Ahora no puedo hacer la foto: la cámara no está lista. Prueba otra vez en un minuto.";
 
+    /// <summary>For an answer given up after <see cref="Telegram.TelegramPoller.MaxAttempts"/> attempts.</summary>
+    /// <param name="command">The command as the bot names it; null for a message that was none.</param>
+    public static string NotAnswered(string? command, DateTimeOffset sentAt, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        ArgumentNullException.ThrowIfNull(zone);
+        return $"No he podido contestar a tu {command ?? "mensaje"} de {Moment(sentAt, now, zone)}: lo he intentado {Telegram.TelegramPoller.MaxAttempts} veces. Pídemelo otra vez.";
+    }
+
     /// <summary>
     /// The daily "sigo vivo" (PLAN, phase 2): time watching, battery, and the cuts of the last 24 hours, connection
     /// and power, short ones included. A late one says so and which hour it was meant for (DECISIONS 019).

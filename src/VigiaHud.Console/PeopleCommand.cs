@@ -1,11 +1,12 @@
 using System.Diagnostics;
 using System.Globalization;
+using VigiaHud.Core.People;
 using VigiaHud.Core.Recording;
 
 namespace VigiaHud.Console;
 
 /// <summary>
-/// <c>personas</c>: every photo of the labelled recordings through a person model, on its own, without the motion
+/// <c>personas</c>: every photo of the labelled recordings through a YOLOX person model, on its own, without the motion
 /// detector in front (DECISIONS 029): how many visits and photos with somebody it sees, and in how many photos without
 /// anybody it sees one. Numbers only: nothing of the pictures leaves the folder.
 /// </summary>
@@ -42,9 +43,10 @@ public static class PeopleCommand
             return 0;
         }
 
-        using var model = new PersonModel(path);
+        using var network = new OnnxNetwork(path);
+        var detector = Detector(network, path);
         var clock = new Stopwatch();
-        var watched = labelled.Select(r => Watch(r, model, options.Turn(), clock)).ToList();
+        var watched = labelled.Select(r => Watch(r, detector, options.Turn(), clock)).ToList();
         var photos = watched.Sum(w => w.Looks.Count);
 
         output.WriteLine(string.Create(Spanish,
@@ -77,16 +79,28 @@ public static class PeopleCommand
         return 0;
     }
 
-    private static Watched Watch((string Path, SequenceLabels Labels) recording, PersonModel model, int? turn, Stopwatch clock)
+    private static YoloxPersonDetector Detector(INeuralNetwork network, string path)
+    {
+        try
+        {
+            return new YoloxPersonDetector(network);
+        }
+        catch (ArgumentException)
+        {
+            throw new UsageException($"{Path.GetFileName(path)} no es un modelo YOLOX.");
+        }
+    }
+
+    private static Watched Watch((string Path, SequenceLabels Labels) recording, YoloxPersonDetector detector, int? turn, Stopwatch clock)
     {
         using var reader = new SequenceReader(File.OpenRead(recording.Path));
         var looks = new List<Look>();
         foreach (var frame in reader.ReadFrames())
         {
             var offset = frame.At - reader.Header.StartedAt;
-            var image = ColorImage.FromJpeg(frame.Jpeg).Turn(turn ?? reader.Header.SensorOrientation);
+            var image = JpegReader.Read(frame.Jpeg).Turn(turn ?? reader.Header.SensorOrientation);
             clock.Start();
-            var score = model.Score(image);
+            var score = detector.Score(image);
             clock.Stop();
             looks.Add(new Look(offset, score, recording.Labels.HasPersonAt(offset)));
         }

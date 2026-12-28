@@ -86,6 +86,31 @@ public sealed class BotRunnerTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_photo_that_never_gets_through_is_given_up_told_and_does_not_block_the_next_command()
+    {
+        _memory.LastDailyHeartbeat = NineToday;
+        var commands = Messages((Owner, "/foto"), (Owner, "/ayuda"));
+        for (var i = 0; i < TelegramPoller.MaxAttempts; i++)
+        {
+            _telegram.Returns(commands).FailsToSend(new TelegramUnavailableException("sendPhoto: no answer in 60 s"));
+        }
+
+        Run();
+        // The clock loop holds one timer of a minute; each failed photo adds the poller's wait.
+        for (var attempt = 1; attempt < TelegramPoller.MaxAttempts; attempt++)
+        {
+            await _clock.WaitForTimersAsync(attempt + 1);
+            _clock.Advance(TimeSpan.FromSeconds(2));
+        }
+
+        await SentAsync(2);
+
+        Assert.Equal(
+            ["No he podido contestar a tu /foto de hoy a las 09:00: lo he intentado 3 veces. Pídemelo otra vez.", BotTexts.Help],
+            _telegram.Sent.Select(s => s.Text));
+    }
+
+    [Fact]
     public async Task A_stranger_gets_nothing_and_leaves_a_line_in_the_log()
     {
         _memory.LastDailyHeartbeat = NineToday;

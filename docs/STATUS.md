@@ -58,6 +58,10 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
   cruza con sus etiquetas: avisos (con cooldown), tramos detectados (con margen de adelanto y de cola) y falsas
   alarmas. `juzgar` en la consola saca la tabla de todas las grabaciones etiquetadas, con los valores que se le den
   (`--umbral`, `--area`, `--seguidos`, `--referencia fondo`, `--cada 2`, `--cooldown`, `--adelanto`…).
+- Detector de personas (DECISIONS 029 y 031): `YoloxPersonDetector` en `VigiaHud.Core.People` recibe una foto en color y
+  derecha (`RgbImage`, que sabe girarse) y dice de 0 a 1 cuánto de seguro está de que hay alguien. El motor que mueve el
+  modelo va detrás de `INeuralNetwork`; en el PC es `OnnxNetwork`, en la consola. `personas yolox_nano` lo pasa por las
+  grabaciones etiquetadas. Todavía no está en la app, y el fichero del modelo sigue fuera del repo.
 
 ### Qué falta
 
@@ -77,10 +81,10 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
   - [x] 3.2 El juez (avisos, cooldown, aciertos y fallos) y `juzgar`; primera tabla (2026-11-07).
   - [ ] 3.3 Valores fijos y sensibles para el movimiento, que solo despierta al modelo; sin `barrer` a fondo ni máscaras
     (DECISIONS 028).
-- [ ] Paso 4 — El modelo de personas en el PC (DECISIONS 029):
+- [x] Paso 4 — El modelo de personas en el PC (DECISIONS 029):
   - [x] Comparar opciones y pasar D-FINE-N y YOLOX (Nano y Tiny) por las 8 grabaciones con `personas` (2026-12-27).
   - [x] El autor elige YOLOX-Nano (2026-12-27).
-  - [ ] Pasarlo de la consola a Core, con sus tests.
+  - [x] Pasarlo de la consola a Core, con sus tests (2026-12-28, DECISIONS 031).
 - [ ] Paso 5 — El modelo en el OPPO: cuánto tarda y cuánto gasta. El límite era 5,8 %/h y la app por debajo del 25 % de
   un núcleo (DECISIONS 024); con esa medida se revisa y se decide si el movimiento hace falta.
 - [ ] Paso 6 — En la vigilancia: movimiento, modelo y cooldown; primero solo registro y foto guardada, después el aviso.
@@ -89,6 +93,10 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
 
 ### Cómo se validó
 
+- Fallos medianos y modelo en Core (2026-12-28): 32 tests nuevos, 433 en verde, y solución compilada con 0 avisos.
+  Los tres que reproducen los fallos del juez, del sondeo y del bot fallaban antes del arreglo. YOLOX-Nano da en Core
+  las mismas 480 puntuaciones que daba en la consola, foto a foto. En el OPPO, provocadas: tras una foto sin respuesta
+  y otra cancelada, la siguiente sale grande (`verificacion/2026-12-28-fase3-foto-fallida.md`).
 - Fallos importantes de la revisión (2026-12-27): 15 tests nuevos (`CameraWatchTests`, textos y `BotRunnerTests`), 401 en
   verde, y solución compilada con la app y 0 avisos. En el OPPO, provocados: cámara sin fotos 6 min, apertura que no
   contesta, bot que no arranca y permiso de cámara quitado; aguantó los cuatro y los avisos llegaron
@@ -175,9 +183,12 @@ Importantes:
   (2026-12-27).
 
 Medianos:
-- [ ] (S) Un `/foto` que no logra enviarse se reintenta sin fin y bloquea los comandos que van detrás (`TelegramPoller`).
-- [ ] Si falla una foto grande, `_still` no se limpia y las siguientes salen pequeñas hasta que se reabra la cámara.
-- [ ] (S) `MotionJudge`: una visita se da por detectada con el movimiento de la siguiente si empieza menos de 3 s después.
+- [x] (S) Un `/foto` que no logra enviarse se reintenta sin fin y bloquea los comandos que van detrás. Ahora son 3
+  intentos, un aviso al dueño y a por el siguiente (2026-12-28, DECISIONS 031).
+- [x] Si falla una foto grande, `_still` no se limpia y las siguientes salen pequeñas hasta que se reabra la cámara.
+  Ahora se da por perdida cuando la cámara dice que falló, o a los 4 s (2026-12-28).
+- [x] (S) `MotionJudge`: una visita se da por detectada con el movimiento de la siguiente si empieza menos de 3 s después.
+  Ahora el margen de cola acaba donde empieza la siguiente; la primera tabla sale igual (2026-12-28).
 
 Pequeños:
 - [ ] (S) `juzgar` ignora las opciones mal escritas y se rompe con una grabación dañada.

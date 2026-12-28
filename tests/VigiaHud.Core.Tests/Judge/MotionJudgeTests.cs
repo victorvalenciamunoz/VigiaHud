@@ -114,6 +114,25 @@ public class MotionJudgeTests
     }
 
     [Fact]
+    public void A_visit_nobody_saw_is_not_saved_by_the_next_one_starting_within_its_trail()
+    {
+        // The first one stands still (10-12 s); the second walks in at 14 s, inside the first one's trail (to 15 s).
+        var verdict = Judge(Scene(60, walks: (13, 20)), "persona 00:10-00:12\npersona 00:14-00:20");
+
+        Assert.Equal([false, true], verdict.People.Select(p => p.Detected));
+        Assert.Equal(TimeSpan.Zero, verdict.People[1].FirstMotion);
+        Assert.Empty(verdict.FalseAlarms);
+    }
+
+    [Fact]
+    public void A_stretch_keeps_its_own_seconds_when_the_next_one_overlaps_it()
+    {
+        var verdict = Judge(Scene(60, walks: (12, 14)), "persona 00:10-00:15\npersona 00:11-00:20");
+
+        Assert.All(verdict.People, p => Assert.True(p.Detected));
+    }
+
+    [Fact]
     public void Every_other_frame_is_the_watch_at_one_every_two_seconds()
     {
         var verdict = Judge(Scene(60, walks: (10, 15)), "persona 00:10-00:15", JudgeSettings.Default with { FrameStep = 2 });

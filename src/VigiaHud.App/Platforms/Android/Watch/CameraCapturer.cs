@@ -54,6 +54,9 @@ public sealed class CameraCapturer : IDisposable
     private const int StillMinWidth = 1280;
     private const int StillJpegQuality = 85;
 
+    /// <summary>How long a photo may take; shorter than what <see cref="WatchService"/> waits, which covers a stuck camera thread.</summary>
+    private static readonly TimeSpan StillLimit = TimeSpan.FromSeconds(4);
+
     private CameraDevice? _camera;
     private CameraCaptureSession? _session;
     private ImageReader? _reader;
@@ -179,7 +182,9 @@ public sealed class CameraCapturer : IDisposable
                 request.Set(CaptureRequest.JpegOrientation!, Java.Lang.Integer.ValueOf(jpegOrientation));
                 request.Set(CaptureRequest.JpegQuality!, Java.Lang.Byte.ValueOf((sbyte)StillJpegQuality));
                 _still = done;
-                _session.Capture(request.Build(), null, _handler);
+                _session.Capture(request.Build(), new StillCallback(this, done), _handler);
+                // In case the camera says nothing at all: a photo left waiting would hold back all the next ones.
+                _handler.PostDelayed(() => GiveUpStill(done, $"no photo from the camera in {StillLimit.TotalSeconds:0} s"), (long)StillLimit.TotalMilliseconds);
             }
             catch (Exception error)
             {
@@ -189,6 +194,22 @@ public sealed class CameraCapturer : IDisposable
             }
         });
         return done.Task;
+    }
+
+    /// <summary>
+    /// Ends the wait for a photo that will not come, so that the next request takes a new one instead of waiting for it.
+    /// Nothing if that photo was already answered. On the camera thread.
+    /// </summary>
+    private void GiveUpStill(TaskCompletionSource<byte[]?> still, string reason)
+    {
+        if (_still != still)
+        {
+            return;
+        }
+
+        _still = null;
+        _log.Write(LogKind.Error, $"photo capture failed: {reason}");
+        still.TrySetResult(null);
     }
 
     public void Dispose()
@@ -672,6 +693,16 @@ public sealed class CameraCapturer : IDisposable
     private sealed class AvailabilityListener(CameraCapturer owner) : CameraManager.AvailabilityCallback
     {
         public override void OnCameraAvailable(string cameraId) => owner.OnCameraAvailable(cameraId);
+    }
+
+    /// <summary>Hears that a photo failed; a photo that works comes through <see cref="StillListener"/>.</summary>
+    private sealed class StillCallback(CameraCapturer owner, TaskCompletionSource<byte[]?> still) : CameraCaptureSession.CaptureCallback
+    {
+        public override void OnCaptureFailed(CameraCaptureSession session, CaptureRequest request, CaptureFailure failure) =>
+            owner.GiveUpStill(still, $"camera failure {failure.Reason}");
+
+        public override void OnCaptureBufferLost(CameraCaptureSession session, CaptureRequest request, Surface target, long frameNumber) =>
+            owner.GiveUpStill(still, "the camera lost the picture");
     }
 
     private sealed class StillListener(CameraCapturer owner) : Java.Lang.Object, ImageReader.IOnImageAvailableListener
