@@ -95,7 +95,7 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
   - [x] Motor en la app, tiempo y CPU (2026-12-28): 0,29 s por foto; la app pasa del 17-19 % al 34-35 % de un núcleo.
   - [x] Batería con el modelo cada 2 s (2026-12-28): 7,6 %/h, por encima del límite; la app, al 38 % de un núcleo.
   - [x] Ve a alguien en el móvil (2026-12-28): 95 % al cruzar el autor. En la medida de batería, 1-3 %
-    casi siempre y 69-91 % en 6 minutos sueltos: falta saber si pasó alguien o son falsas alarmas.
+    casi siempre y 69-91 % en 6 minutos sueltos: probablemente gente de verdad, según el autor; sin foto guardada no se puede confirmar.
   - [x] El autor decide: movimiento delante, con una foto de repaso cada minuto (2026-12-28, DECISIONS 033). La app baja al
     18-21 % de un núcleo, dentro del límite.
   - [ ] Batería con el movimiento delante, en las mismas condiciones que la de 7,6 %/h.

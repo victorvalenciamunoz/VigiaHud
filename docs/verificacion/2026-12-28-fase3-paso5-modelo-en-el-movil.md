@@ -62,7 +62,8 @@ apuntar si el ahorro de batería estaba puesto. Falta repetir la medida con esta
 Al cruzar el autor por delante, con luz, `surest` marcó 95 % en ese minuto y 76 % en el siguiente.
 
 En los 149 minutos de la medida con el móvil ya quieto, `surest` se quedó en 1-3 % en 143 y subió a 69-91 % en 6 sueltos. La app aún no
-guarda la foto que lo provoca, así que el registro no dice si pasó alguien o son falsas alarmas.
+guarda la foto que lo provoca, así que el registro no dice si pasó alguien o son falsas alarmas. El autor cree
+posible que pasara gente: no cuenta ni como acierto ni como falsa alarma.
 
 ## Con el movimiento delante
 
