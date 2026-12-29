@@ -10,7 +10,7 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
 ### Qué funciona
 
 - Margen de batería de los avisos al 7 % por hora, medido una noche entera con el modelo (`PowerWatch.BatteryPercentPerHour`): con el
-  84 % el aviso de corriente perdida dice "unas 16 h de margen", no "unas 9 h".
+  84 % el aviso de corriente perdida dice "unas 12 h de margen".
 - `VigiaHud.Core.Motion.LumaImage`: la imagen en gris (el plano Y de la cámara) y `Reduce`, que la encoge haciendo la
   media redondeada de cada bloque, salta el relleno de final de fila de los búferes de Android y descarta lo que no
   llena un bloque. 320×240 pasa a 160×120 para grabar.
@@ -120,11 +120,15 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
   - [ ] El autor graba y etiqueta 2 o 3 grabaciones de 2-3 min en otros sitios (`docs/secuencias.md`).
   - [ ] El móvil armado varios días en la casa vacía, contando los avisos falsos.
 
-**Para seguir (2026-12-28):** lo siguiente que no depende del autor son los fallos pequeños de la revisión (más abajo). El OPPO
-tiene instalada en Release la versión de `fa3ef52`; se actualiza solo con `adb install -r` (`MOVIL.md`, 6 y 7).
+**Para seguir (2026-12-29):** de la fase solo falta el paso 8, y lo primero es que el autor fije el criterio. El OPPO
+tiene instalada en Release la versión de `7cd9147`; se actualiza solo con `adb install -r` (`MOVIL.md`, 6 y 7).
 
 ### Cómo se validó
 
+- Fallos pequeños y margen al 7 % (2026-12-29): 15 tests nuevos (`BotRunnerTests`, `OutboxTests`, `LogReaderTests`), 505 en
+  verde, solución con 0 avisos; los que reproducen cada fallo fallaban antes. Consola, con opciones mal escritas y una copia de
+  grabación estropeada: lo dice y sigue. En el OPPO, abrir y cerrar la app cinco veces dejaba una pantalla viva cada vez (4 en
+  las cuatro que se pudieron contar); ahora no pasa de 2. PARAR, INICIAR y volver a la app se reflejan. Las órdenes tardías solo están probadas con tests.
 - Paso 7 (2026-12-28): 16 tests nuevos (`PlacementCheckTests`, `BotRunnerTests`, textos), 490 en verde, solución con 0
   avisos. En el OPPO, en un sitio bueno: 1 foto con el autor (84 %) de 8 miradas, sin aviso normal; tras verlo, mensaje más claro.
   En un sitio malo, a propósito: se mueve algo, 0 de 8 (17 % como mucho) y dice que desde ahí no avisaría. Sin ver en el móvil: el
@@ -252,6 +256,8 @@ Pequeños:
 
 ## Por ver de las fases cerradas
 
+- El almacenamiento del OPPO estaba al 93 % el 2026-12-29 (3,4 GB libres), y VigíaHud ocupa unos MB: el resto es de otras apps. Con
+  menos de 1,5 GB no se puede grabar, y un móvil tan lleno va más lento: una instalación por wifi no llegó a terminar en 200 s.
 - Android se reinició por dentro, sin apagar el móvil, el 2026-12-28 a las 18:13 UTC. La vigilancia volvió sola: hueco de 4 min
   47 s. No fue la app: el sistema se bloqueó durante su propia optimización de aplicaciones, que hace cuando el móvil está
   cargando y quieto. Sospechas sin comprobar: las tres instalaciones de ese día y el almacenamiento al 90 %. Mirar si se repite.

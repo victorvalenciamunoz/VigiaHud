@@ -105,7 +105,7 @@ con poco movimiento y 300 con gente. La dirección es clara; la cifra exacta, no
 
 ### Una noche entera a batería (28 al 29 de diciembre)
 
-El móvil quedó desenchufado 10 h 58 min con la habitación quieta: una foto mirada por minuto y 0 % de seguridad de 21:00 a
+El móvil quedó desenchufado 10 h 58 min sin que nada se moviera (la cámara solo veía negro): una foto mirada por minuto y 0 % de seguridad de 21:00 a
 06:59 UTC. Del 99 al 22 % en 10 h 41 min: **7,2 % por hora**, unas 14 h desde el 100 %.
 
 | Mismo tramo de batería | Noviembre, sin modelo | Esta noche |
