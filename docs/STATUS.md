@@ -104,6 +104,7 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
     18-21 % de un núcleo, dentro del límite.
   - [x] Batería con el movimiento delante (2026-12-28): 6,4 %/h; unos 5,3 con la habitación tranquila y unos 8 con gente.
   - [x] El autor da por bueno el gasto, aunque la media pase del límite de 5,8 %/h (2026-12-28).
+  - [ ] Una noche quieta gastó 7,2 %/h, no 5,3 (2026-12-29): decidir si el margen de los avisos de batería pasa a 7 %/h.
   - [x] En su sitio y con luz (2026-12-28): al cruzar el autor, 82-87 %; sin movimiento, solo la foto de repaso de cada minuto.
 - [x] Paso 6 — En la vigilancia: movimiento, modelo y cooldown; primero solo registro y foto guardada, después el aviso:
   - [x] 6.1 Registro y foto guardada, en el código (2026-12-28).
@@ -244,10 +245,14 @@ Pequeños:
 - [ ] (S) `juzgar` ignora las opciones mal escritas y se rompe con una grabación dañada.
 - [ ] (S) `Outbox`: con la cola llena, encolar mientras se envía el primero pierde otro mensaje.
 - [ ] `WatchPage` lee todo el registro para enseñar 8 líneas y no se da de baja de `RunningChanged`.
-- [ ] (S) Un comando de hace horas se obedece al volver la red. Hoy importa poco; con `/desarmar` (fase 5), mucho.
+- [ ] (S) Un comando de hace horas se obedece al volver la red. **Ya importa y va el primero**: `/armar` y `/desarmar` están en
+  marcha, y la noche del 28 el móvil estuvo sin red dos veces, de 3 h 28 min y 2 h 9 min.
 
 ## Por ver de las fases cerradas
 
+- Android se reinició por dentro, sin apagar el móvil, el 2026-12-28 a las 18:13 UTC. La vigilancia volvió sola: hueco de 4 min
+  47 s. No fue la app: el sistema se bloqueó durante su propia optimización de aplicaciones, que hace cuando el móvil está
+  cargando y quieto. Sospechas sin comprobar: las tres instalaciones de ese día y el almacenamiento al 90 %. Mirar si se repite.
 - La exclusión de batería se pierde al reiniciar y también al desenchufar (2026-11-03, 1 min después). La vigilancia
   aguanta sin ella y el bot avisa; si vuelve a pasar enchufado, buscar qué ajuste de ColorOS la quita.
   Pista (2026-12-28): al poner "Ejecutar en segundo plano" en ColorOS se concede también la exclusión.

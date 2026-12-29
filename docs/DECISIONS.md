@@ -617,6 +617,8 @@ Formato: contexto → decisión → alternativas descartadas.
   la habitación tranquila y unos 8 con gente dentro. La media pasa del límite de 5,8 de la 024, y **el autor la da por buena**
   (2026-12-28): la casa estará casi siempre vacía y el móvil enchufado; solo cuenta en un corte de luz. El margen de los avisos
   de batería se queda en 5,3 %/h, que es lo medido con la habitación tranquila.
+  **Corrección (2026-12-29):** una noche entera quieta gastó **7,2 %/h**, unas 14 h desde el 100 %; los 5,3 salían de tramos cortos
+  y no se confirman. El margen de los avisos promete de más: falta que el autor diga si se cambia.
 - Alternativas: mirar una foto cada 4-5 s sin movimiento (descartado: gasta siempre y puede perder a quien cruza rápido);
   seguir cada 2 s (descartado: unas 13 h sin luz); seguir mirando 4 o 10 s después del último movimiento (descartado: no
   añadió ninguna foto con alguien y sube las fotos sin nadie miradas del 35 al 45-56 %).

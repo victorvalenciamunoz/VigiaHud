@@ -103,6 +103,23 @@ Misma versión, en su sitio, con luz, desenchufado, pantalla apagada, ahorro de 
 carga del móvil (a saltos de 50 mAh) ve menos ahorro: unos 240 mA de media frente a 250 mirando todas; por tramos, unos 200
 con poco movimiento y 300 con gente. La dirección es clara; la cifra exacta, no.
 
+### Una noche entera a batería (28 al 29 de diciembre)
+
+El móvil quedó desenchufado 10 h 58 min con la habitación quieta: una foto mirada por minuto y 0 % de seguridad de 21:00 a
+06:59 UTC. Del 99 al 22 % en 10 h 41 min: **7,2 % por hora**, unas 14 h desde el 100 %.
+
+| Mismo tramo de batería | Noviembre, sin modelo | Esta noche |
+|---|---|---|
+| 93 → 67 % | 5,2 %/h | 6,5 %/h |
+| 62 → 46 % | 5,3 %/h | 6,8 %/h |
+
+**Corrige lo de arriba:** los 5,3 %/h "con poco movimiento" salían de tres tramos de media hora y no se confirman. Aun quieto,
+gasta alrededor de un 25-30 % más que en noviembre. No está medido cuánto es del modelo y cuánto de lo demás que ha
+cambiado desde entonces.
+
+La vigilancia no tuvo ni un hueco de más de 90 s esa noche, tampoco con el ahorro de batería que ColorOS enciende al 30 %.
+Estuvo sin red dos veces (3 h 28 min y 2 h 9 min) y volvió sola.
+
 ## Incidente
 
 La primera instalación de la versión definitiva se hizo con `dotnet build -c Release -t:Install`, que **desinstala antes la
