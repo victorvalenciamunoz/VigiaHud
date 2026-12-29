@@ -50,6 +50,15 @@ public static class BotTexts
 
     public const string CameraNotReady = "Ahora no puedo hacer la foto: la cámara no está lista. Prueba otra vez en un minuto.";
 
+    /// <summary>For an order that came too late to obey (<see cref="BotRunner.LateAfter"/>, DECISIONS 038).</summary>
+    /// <param name="command">The command as the bot names it.</param>
+    /// <param name="stillArmed">Whether to add that the notices stay on, which is what a late <c>/desarmar</c> leaves in doubt.</param>
+    public static string TooLate(string command, bool stillArmed, DateTimeOffset sentAt, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        ArgumentNullException.ThrowIfNull(zone);
+        return $"Tu {command} de {Moment(sentAt, now, zone)} me ha llegado tarde y no lo he hecho{(stillArmed ? ": sigo armado" : string.Empty)}. Si aún lo quieres, pídemelo otra vez.";
+    }
+
     /// <summary>For an answer given up after <see cref="Telegram.TelegramPoller.MaxAttempts"/> attempts.</summary>
     /// <param name="command">The command as the bot names it; null for a message that was none.</param>
     public static string NotAnswered(string? command, DateTimeOffset sentAt, DateTimeOffset now, TimeZoneInfo zone)

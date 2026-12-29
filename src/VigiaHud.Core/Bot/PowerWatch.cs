@@ -40,10 +40,10 @@ public sealed class PowerWatch
     public const int LowBatteryPercent = 15;
 
     /// <summary>
-    /// Battery used per hour with the camera always on, measured on the OPPO unplugged overnight on 2026-11-03 with the
-    /// phase 2 build (DECISIONS 024); phase 1 used 9 (DECISIONS 014), before the frame conversion got cheaper.
+    /// Battery used per hour with the camera always on, measured on the OPPO unplugged a whole night in a still room on
+    /// 2026-12-28 with the person model: 7.2, 6.5 to 7.4 by stretches (DECISIONS 033). Before the model it was 5.3.
     /// </summary>
-    public const double BatteryPercentPerHour = 5.3;
+    public const double BatteryPercentPerHour = 7;
 
     private readonly List<PowerCut> _cuts = [];
     private DateTimeOffset? _unpluggedSince;

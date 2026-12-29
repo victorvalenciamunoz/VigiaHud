@@ -16,6 +16,7 @@ public static class JudgeCommand
 
     public static int Run(Options options, TextWriter output)
     {
+        options.Allow(argument: false, "umbral", "area", "luz", "seguidos", "reducir", "referencia", "aprendizaje", "cada", "cooldown", "adelanto");
         var (motion, judge) = Settings(options);
         var (labelled, unlabelled) = Load(options);
         if (labelled.Count == 0)
@@ -28,7 +29,7 @@ public static class JudgeCommand
         output.WriteLine();
         output.WriteLine("| Grabación | Duración | Con persona | Detectadas | Perdidas | Falsas alarmas | Primer movimiento (s desde que se le ve) |");
         output.WriteLine("|---|---|---|---|---|---|---|");
-        var verdicts = labelled.Select(r => Judge(r, motion, judge)).ToList();
+        var (verdicts, damaged) = Each(labelled, r => Judge(r, motion, judge));
         foreach (var v in verdicts)
         {
             var first = string.Join(", ", v.People.Select(p => p.FirstMotion is { } t ? Seconds(t) : "perdida"));
@@ -44,7 +45,7 @@ public static class JudgeCommand
             output.WriteLine($"Sin etiquetar, fuera del juez: {string.Join(", ", unlabelled)}.");
         }
 
-        return 0;
+        return TellDamaged(damaged, output);
     }
 
     /// <summary>The detector's and the judge's values from the command line, over the defaults.</summary>
@@ -79,6 +80,38 @@ public static class JudgeCommand
         }
 
         return (motion, judge);
+    }
+
+    /// <summary>What <paramref name="run"/> makes of each recording, and which ones could not be read and why.</summary>
+    public static (List<T> Results, List<string> Damaged) Each<T>(IReadOnlyList<(string Path, SequenceLabels Labels)> recordings, Func<(string Path, SequenceLabels Labels), T> run)
+    {
+        var (results, damaged) = (new List<T>(), new List<string>());
+        foreach (var recording in recordings)
+        {
+            try
+            {
+                results.Add(run(recording));
+            }
+            catch (InvalidDataException error)
+            {
+                damaged.Add($"{Path.GetFileNameWithoutExtension(recording.Path)} ({error.Message})");
+            }
+        }
+
+        return (results, damaged);
+    }
+
+    /// <summary>Names the damaged ones, left out of the table; returns the exit code.</summary>
+    public static int TellDamaged(IReadOnlyCollection<string> damaged, TextWriter output)
+    {
+        if (damaged.Count == 0)
+        {
+            return 0;
+        }
+
+        output.WriteLine();
+        output.WriteLine($"Dañadas, fuera de la tabla: {string.Join("; ", damaged)}");
+        return 1;
     }
 
     /// <summary>The recordings with labels, and the names of those without.</summary>

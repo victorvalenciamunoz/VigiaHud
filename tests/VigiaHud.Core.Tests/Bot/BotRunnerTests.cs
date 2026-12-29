@@ -79,6 +79,90 @@ public sealed class BotRunnerTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_disarm_from_hours_ago_is_not_obeyed_and_the_owner_hears_it()
+    {
+        _memory.LastDailyHeartbeat = NineToday;
+        _telegram.Returns(MessagesOf(NineToday, (Owner, "/desarmar")));
+
+        Run();
+        await SentAsync(1);
+
+        Assert.True(_memory.Armed);
+        Assert.Equal("Tu /desarmar de hoy a las 09:00 me ha llegado tarde y no lo he hecho: sigo armado. Si aún lo quieres, pídemelo otra vez.", _telegram.Sent[0].Text);
+        Assert.Contains(_log.Lines, l => l.Message == "telegram: /desarmar came 240 min late; not obeyed");
+        Assert.DoesNotContain(_log.Lines, l => l.Message.StartsWith("telegram: answered", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task An_arm_from_hours_ago_is_obeyed()
+    {
+        _memory.LastDailyHeartbeat = NineToday;
+        _memory.Armed = false;
+        _telegram.Returns(MessagesOf(NineToday, (Owner, "/armar")));
+
+        Run();
+        await SentAsync(1);
+
+        Assert.True(_memory.Armed);
+        Assert.Equal(BotTexts.ArmedNow(true), _telegram.Sent[0].Text);
+    }
+
+    [Theory]
+    [InlineData(10, false)]
+    [InlineData(11, true)]
+    public async Task Ten_minutes_is_not_late_yet(int minutes, bool armed)
+    {
+        _memory.LastDailyHeartbeat = NineToday;
+        _telegram.Returns(MessagesOf(_clock.GetUtcNow().AddMinutes(-minutes), (Owner, "/desarmar")));
+
+        Run();
+        await SentAsync(1);
+
+        Assert.Equal(armed, _memory.Armed);
+    }
+
+    [Fact]
+    public async Task A_disarm_already_obeyed_whose_answer_goes_out_late_is_confirmed()
+    {
+        _memory.LastDailyHeartbeat = NineToday;
+        _memory.Armed = false;
+        _telegram.Returns(MessagesOf(NineToday, (Owner, "/desarmar")));
+
+        Run();
+        await SentAsync(1);
+
+        Assert.Equal(BotTexts.DisarmedNow, _telegram.Sent[0].Text);
+    }
+
+    [Fact]
+    public async Task A_check_or_a_recording_from_hours_ago_does_not_start()
+    {
+        _memory.LastDailyHeartbeat = NineToday;
+        _telegram.Returns(MessagesOf(NineToday, (Owner, "/probar"), (Owner, "/grabar 2 salida-1")));
+        var recorder = NewRecorder();
+
+        Run(recorder);
+        await SentAsync(2);
+
+        Assert.Equal("Tu /probar de hoy a las 09:00 me ha llegado tarde y no lo he hecho. Si aún lo quieres, pídemelo otra vez.", _telegram.Sent[0].Text);
+        Assert.StartsWith("Tu /grabar de hoy a las 09:00 me ha llegado tarde", _telegram.Sent[1].Text);
+        Assert.Null(_check.EndsAt);
+        Assert.Null(recorder.Current);
+    }
+
+    [Fact]
+    public async Task What_changes_nothing_is_answered_however_late()
+    {
+        _memory.LastDailyHeartbeat = NineToday;
+        _telegram.Returns(MessagesOf(NineToday, (Owner, "/foto"), (Owner, "/ayuda"), (Owner, "/grabar parar")));
+
+        Run(NewRecorder());
+        await SentAsync(3);
+
+        Assert.Equal(["[foto] Foto de las 13:00.", BotTexts.Help, BotTexts.NotRecording], _telegram.Sent.Select(s => s.Text));
+    }
+
+    [Fact]
     public async Task A_stranger_cannot_disarm()
     {
         _memory.LastDailyHeartbeat = NineToday;
@@ -232,7 +316,7 @@ public sealed class BotRunnerTests : IAsyncDisposable
         await SentAsync(2);
 
         Assert.Equal(
-            ["No he podido contestar a tu /foto de hoy a las 09:00: lo he intentado 3 veces. Pídemelo otra vez.", BotTexts.Help],
+            ["No he podido contestar a tu /foto de hoy a las 13:00: lo he intentado 3 veces. Pídemelo otra vez.", BotTexts.Help],
             _telegram.Sent.Select(s => s.Text));
     }
 
@@ -335,7 +419,7 @@ public sealed class BotRunnerTests : IAsyncDisposable
 
         await SentAsync(1);
         Assert.Equal(
-            "Sin corriente desde hoy a las 13:00: se ha desenchufado el cargador o se ha ido la luz. Batería al 84 %, unas 16 h de margen.",
+            "Sin corriente desde hoy a las 13:00: se ha desenchufado el cargador o se ha ido la luz. Batería al 84 %, unas 12 h de margen.",
             _telegram.Sent[0].Text);
         Assert.Contains(_log.Lines, l => l.Message.StartsWith("power: unplugged since", StringComparison.Ordinal));
     }
@@ -490,8 +574,11 @@ public sealed class BotRunnerTests : IAsyncDisposable
         }
     }
 
-    private static UpdateBatch Messages(params (long Chat, string Text)[] messages) =>
-        new([.. messages.Select((m, i) => new IncomingMessage(100 + i, m.Chat, m.Text, NineToday))], 100 + messages.Length);
+    /// <summary>Messages sent just now.</summary>
+    private UpdateBatch Messages(params (long Chat, string Text)[] messages) => MessagesOf(_clock.GetUtcNow(), messages);
+
+    private static UpdateBatch MessagesOf(DateTimeOffset sentAt, params (long Chat, string Text)[] messages) =>
+        new([.. messages.Select((m, i) => new IncomingMessage(100 + i, m.Chat, m.Text, sentAt))], 100 + messages.Length);
 
     private sealed class FakeEnvironment : IBotEnvironment
     {

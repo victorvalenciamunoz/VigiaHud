@@ -63,6 +63,24 @@ public sealed class Options
         return new Options(command, argument, named);
     }
 
+    /// <summary>
+    /// Refuses what the command does not know: a misspelt option would otherwise leave its default in silence, and the
+    /// table would be read as if it had been used.
+    /// </summary>
+    public void Allow(bool argument, params string[] names)
+    {
+        if (!argument && Argument is not null)
+        {
+            throw new UsageException($"No sé qué hacer con «{Argument}».{(Argument.StartsWith('-') ? " Las opciones llevan dos guiones." : string.Empty)}");
+        }
+
+        string[] known = [.. names, "carpeta"];
+        if (_named.Keys.FirstOrDefault(n => !known.Contains(n, StringComparer.OrdinalIgnoreCase)) is { } unknown)
+        {
+            throw new UsageException($"«{Command}» no tiene la opción --{unknown}. Tiene: {string.Join(", ", known.Select(k => "--" + k))}.");
+        }
+    }
+
     public TimeSpan? Time(string name)
     {
         if (!_named.TryGetValue(name, out var text))

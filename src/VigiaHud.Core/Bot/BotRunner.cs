@@ -19,6 +19,12 @@ public sealed class BotRunner
     public static readonly TimeSpan MinOutageToNotify = TimeSpan.FromMinutes(5);
 
     /// <summary>
+    /// An order older than this when it arrives may no longer be what the owner wants (DECISIONS 038). Above the longest
+    /// wait between polls, so that a short cut does not cost one.
+    /// </summary>
+    public static readonly TimeSpan LateAfter = TimeSpan.FromMinutes(10);
+
+    /// <summary>
     /// The clock loop never sleeps longer than this and asks the wall clock again on waking: a timer may not count
     /// while the CPU sleeps, the wall clock always does.
     /// </summary>
@@ -118,6 +124,16 @@ public sealed class BotRunner
     private async Task HandleAsync(IncomingMessage message, CancellationToken cancellationToken)
     {
         var decision = _brain.Decide(message);
+        var received = _clock.GetUtcNow();
+        if (received - message.SentAt > LateAfter && IsRiskyLate(decision))
+        {
+            // Never silently: the owner may be counting on it.
+            await _client.SendMessageAsync(_owner, BotTexts.TooLate(Asked(decision), decision is BotDecision.SetArmed, message.SentAt, received, _environment.Zone), cancellationToken).ConfigureAwait(false);
+            _log.Write(LogKind.Info, $"telegram: {Asked(decision)} came {(received - message.SentAt).TotalMinutes:0} min late; not obeyed");
+            await Outbox.FlushAsync(cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
         switch (decision)
         {
             case BotDecision.Ignore ignore:
@@ -179,6 +195,19 @@ public sealed class BotRunner
         // The owner just reached us: Telegram works, a good moment for what was waiting.
         await Outbox.FlushAsync(cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// The orders that could leave the owner without notices, or act out a scene with nobody there, if obeyed hours later.
+    /// Arming is not one: a notice too many beats a silence (DECISIONS 035). Nor is one already obeyed, whose answer is
+    /// what is late.
+    /// </summary>
+    private bool IsRiskyLate(BotDecision decision) => decision switch
+    {
+        BotDecision.SetArmed { Armed: false } => _memory.Armed,
+        BotDecision.StartCheck => true,
+        BotDecision.Record { Command: RecordingCommand.Start } => _recorder is { Current: null },
+        _ => false,
+    };
 
     /// <summary>An answer that would not go out: the owner hears it instead of waiting for it (DECISIONS 031).</summary>
     private async Task GaveUpAsync(IncomingMessage message, CancellationToken cancellationToken)

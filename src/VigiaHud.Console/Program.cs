@@ -21,6 +21,11 @@ catch (UsageException problem)
     error.WriteLine(problem.Message);
     return 2;
 }
+catch (InvalidDataException problem)
+{
+    error.WriteLine($"La grabación está dañada: {problem.Message}");
+    return 1;
+}
 
 static int Usage(TextWriter error)
 {

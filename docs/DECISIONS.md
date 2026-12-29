@@ -618,7 +618,7 @@ Formato: contexto → decisión → alternativas descartadas.
   (2026-12-28): la casa estará casi siempre vacía y el móvil enchufado; solo cuenta en un corte de luz. El margen de los avisos
   de batería se queda en 5,3 %/h, que es lo medido con la habitación tranquila.
   **Corrección (2026-12-29):** una noche entera quieta gastó **7,2 %/h**, unas 14 h desde el 100 %; los 5,3 salían de tramos cortos
-  y no se confirman. El margen de los avisos promete de más: falta que el autor diga si se cambia.
+  y no se confirman. El margen de los avisos pasa a **7 %/h** (decisión del autor, 2026-12-29).
 - Alternativas: mirar una foto cada 4-5 s sin movimiento (descartado: gasta siempre y puede perder a quien cruza rápido);
   seguir cada 2 s (descartado: unas 13 h sin luz); seguir mirando 4 o 10 s después del último movimiento (descartado: no
   añadió ninguna foto con alguien y sube las fotos sin nadie miradas del 35 al 45-56 %).
@@ -679,3 +679,19 @@ Formato: contexto → decisión → alternativas descartadas.
   y darán una idea, no un porcentaje fino. El sol no se ha probado por separado. La noche queda para la fase 5.
 - Alternativas: grabar las cuatro (descartado: horas de grabación y etiquetado para preguntas ya contestadas o que los días
   armado contestan mejor).
+
+## 038 — Las órdenes que llegan tarde: /armar se cumple, /desarmar no
+- Contexto: al volver la red, el bot obedecía lo que se le hubiera pedido horas antes (revisión del 2026-12-27). Con
+  `/desarmar` eso puede dejar la casa sin avisos sin que el dueño cuente con ello. La noche del 28 el móvil estuvo sin red dos
+  veces, de 3 h 28 min y 2 h 9 min.
+- Decisión (técnica, contada al autor el 2026-12-29): si una orden llega con **más de 10 min** de retraso:
+  - `/desarmar`, `/probar` y `/grabar` no se cumplen. El bot lo dice: "Tu /desarmar de hoy a las 18:00 me ha llegado tarde y no
+    lo he hecho: sigo armado. Si aún lo quieres, pídemelo otra vez."
+  - `/armar` se cumple siempre: mejor un aviso de más que un silencio (035).
+  - Lo que no cambia nada (`/foto`, `/estado`, `/ayuda`, `/grabar parar`) se contesta por tarde que sea.
+  - Si la orden ya se había cumplido y lo que llega tarde es la respuesta, se confirma.
+- Diez minutos, porque el bot puede tardar hasta cinco en volver a probar tras un corte corto.
+- Límite: compara la hora de Telegram con la del móvil. Con el reloj del móvil muy adelantado rechazaría órdenes recientes,
+  pero lo diría.
+- Alternativas: cumplir la última orden aunque sea vieja (descartado: desarma sin que nadie lo espere); no cumplir ninguna
+  (descartado: un `/armar` perdido deja la casa sin avisos).

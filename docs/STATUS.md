@@ -9,7 +9,7 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
 
 ### Qué funciona
 
-- Margen de batería de los avisos al 5,3 % por hora medido en la fase 2 (`PowerWatch.BatteryPercentPerHour`): con el
+- Margen de batería de los avisos al 7 % por hora, medido una noche entera con el modelo (`PowerWatch.BatteryPercentPerHour`): con el
   84 % el aviso de corriente perdida dice "unas 16 h de margen", no "unas 9 h".
 - `VigiaHud.Core.Motion.LumaImage`: la imagen en gris (el plano Y de la cámara) y `Reduce`, que la encoge haciendo la
   media redondeada de cada bloque, salta el relleno de final de fila de los búferes de Android y descarta lo que no
@@ -104,7 +104,7 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
     18-21 % de un núcleo, dentro del límite.
   - [x] Batería con el movimiento delante (2026-12-28): 6,4 %/h; unos 5,3 con la habitación tranquila y unos 8 con gente.
   - [x] El autor da por bueno el gasto, aunque la media pase del límite de 5,8 %/h (2026-12-28).
-  - [ ] Una noche quieta gastó 7,2 %/h, no 5,3 (2026-12-29): decidir si el margen de los avisos de batería pasa a 7 %/h.
+  - [x] Una noche quieta gastó 7,2 %/h, no 5,3: el margen de los avisos de batería pasa a 7 %/h (2026-12-29).
   - [x] En su sitio y con luz (2026-12-28): al cruzar el autor, 82-87 %; sin movimiento, solo la foto de repaso de cada minuto.
 - [x] Paso 6 — En la vigilancia: movimiento, modelo y cooldown; primero solo registro y foto guardada, después el aviso:
   - [x] 6.1 Registro y foto guardada, en el código (2026-12-28).
@@ -242,11 +242,13 @@ Medianos:
   Ahora el margen de cola acaba donde empieza la siguiente; la primera tabla sale igual (2026-12-28).
 
 Pequeños:
-- [ ] (S) `juzgar` ignora las opciones mal escritas y se rompe con una grabación dañada.
-- [ ] (S) `Outbox`: con la cola llena, encolar mientras se envía el primero pierde otro mensaje.
-- [ ] `WatchPage` lee todo el registro para enseñar 8 líneas y no se da de baja de `RunningChanged`.
-- [ ] (S) Un comando de hace horas se obedece al volver la red. **Ya importa y va el primero**: `/armar` y `/desarmar` están en
-  marcha, y la noche del 28 el móvil estuvo sin red dos veces, de 3 h 28 min y 2 h 9 min.
+- [x] (S) `juzgar` ignora las opciones mal escritas y se rompe con una grabación dañada. Ahora todos los comandos rechazan lo que
+  no conocen, y las dañadas se nombran fuera de la tabla (2026-12-29).
+- [x] (S) `Outbox`: con la cola llena, encolar mientras se envía el primero pierde otro mensaje. Ya no (2026-12-29).
+- [x] `WatchPage` lee todo el registro para enseñar 8 líneas y no se da de baja de `RunningChanged`. Ahora lee solo
+  el final y escucha solo mientras está en pantalla (2026-12-29).
+- [x] (S) Un comando de hace horas se obedece al volver la red. Ahora `/desarmar`, `/probar` y `/grabar` con más de 10 min de
+  retraso no se cumplen y el bot lo dice; `/armar` sí (2026-12-29, DECISIONS 038).
 
 ## Por ver de las fases cerradas
 

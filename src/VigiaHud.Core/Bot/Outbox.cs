@@ -76,7 +76,7 @@ public sealed class Outbox
             var sent = 0;
             while (true)
             {
-                (DateTimeOffset WrittenAt, string Text, byte[]? Jpeg) next;
+                LinkedListNode<(DateTimeOffset WrittenAt, string Text, byte[]? Jpeg)> node;
                 lock (_gate)
                 {
                     if (_pending.Count == 0)
@@ -84,8 +84,10 @@ public sealed class Outbox
                         return sent;
                     }
 
-                    next = _pending.First!.Value;
+                    node = _pending.First!;
                 }
+
+                var next = node.Value;
 
                 try
                 {
@@ -106,7 +108,11 @@ public sealed class Outbox
 
                 lock (_gate)
                 {
-                    _pending.RemoveFirst();
+                    // Not "the first": if the queue filled up meanwhile, this one already gave way and the first is another.
+                    if (node.List is not null)
+                    {
+                        _pending.Remove(node);
+                    }
                 }
             }
         }

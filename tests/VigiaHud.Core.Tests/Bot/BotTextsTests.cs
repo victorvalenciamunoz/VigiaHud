@@ -197,7 +197,7 @@ public class BotTextsTests
         var since = new DateTimeOffset(2026, 10, 29, 2, 12, 0, TimeSpan.Zero); // 03:12 local
 
         Assert.Equal(
-            "Sin corriente desde hoy a las 03:12: se ha desenchufado el cargador o se ha ido la luz. Batería al 84 %, unas 16 h de margen.",
+            "Sin corriente desde hoy a las 03:12: se ha desenchufado el cargador o se ha ido la luz. Batería al 84 %, unas 12 h de margen.",
             BotTexts.PowerLost(new PowerNotice.Lost(since, 84), Now, Zone));
     }
 
@@ -216,7 +216,7 @@ public class BotTextsTests
             BotTexts.PowerBack(new PowerNotice.Back(new PowerCut(Now, Now.AddMinutes(80)), 72)));
 
     [Theory]
-    [InlineData(15, "Batería al 15 % y sin cargador: me apagaré en unas 3 h.")]
+    [InlineData(15, "Batería al 15 % y sin cargador: me apagaré en unas 2 h.")]
     [InlineData(5, "Batería al 5 % y sin cargador: me apagaré en 1 h aproximadamente.")]
     [InlineData(2, "Batería al 2 % y sin cargador: me apagaré en menos de 1 h.")]
     public void Low_battery_says_roughly_when_the_phone_will_die(int percent, string expected) =>

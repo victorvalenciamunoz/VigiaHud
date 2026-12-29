@@ -111,5 +111,19 @@ public class OutboxTests
         Assert.Contains(_log.Lines, l => l.Kind == LogKind.Error && l.Message.StartsWith("telegram: outbox full", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task Filling_up_while_the_first_one_is_going_out_loses_only_that_one()
+    {
+        var outbox = NewOutbox(capacity: 2);
+        outbox.Enqueue("uno");
+        outbox.Enqueue("dos");
+        _telegram.WhileSending(() => outbox.Enqueue("tres"));
+
+        await outbox.FlushAsync(CancellationToken.None);
+
+        Assert.Equal(["uno", "dos", "tres"], _telegram.Sent.Select(s => s.Text));
+        Assert.Equal(0, outbox.Count);
+    }
+
     private Outbox NewOutbox(int capacity = Outbox.DefaultCapacity) => new(_telegram, Owner, _clock, _log, Zone, capacity);
 }

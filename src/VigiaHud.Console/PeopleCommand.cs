@@ -37,6 +37,7 @@ public static class PeopleCommand
 
     public static int Run(Options options, TextWriter output)
     {
+        options.Allow(argument: true, "seguro", "girar", "movimiento", "cada");
         var path = options.Model();
         var level = (options.Decimal("seguro") ?? 50) / 100;
         var (labelled, unlabelled) = JudgeCommand.Load(options);
@@ -50,11 +51,11 @@ public static class PeopleCommand
         var detector = Detector(network, path);
         var (gated, step) = (options.Choice("movimiento", "si", "no") == "si", options.Number("cada") ?? 1);
         var clock = new Stopwatch();
-        var watched = labelled.Select(r => Watch(r, detector, options.Turn(), gated ? new LookGate() : null, step, clock)).ToList();
+        var (watched, damaged) = JudgeCommand.Each(labelled, r => Watch(r, detector, options.Turn(), gated ? new LookGate() : null, step, clock));
         var photos = watched.Sum(w => w.Looks.Count(l => l.Score is not null));
 
         output.WriteLine(string.Create(Spanish,
-            $"Modelo {Path.GetFileNameWithoutExtension(path)} · seguro al {level * 100:0} % o más · una foto cada {step} s, {(gated ? "solo si algo se mueve o ha pasado un minuto" : "todas")} · {clock.Elapsed.TotalMilliseconds / photos:0} ms por foto en este PC"));
+            $"Modelo {Path.GetFileNameWithoutExtension(path)} · seguro al {level * 100:0} % o más · una foto cada {step} s, {(gated ? "solo si algo se mueve o ha pasado un minuto" : "todas")} · {clock.Elapsed.TotalMilliseconds / Math.Max(photos, 1):0} ms por foto en este PC"));
         output.WriteLine();
         output.WriteLine("| Grabación | Visitas vistas | Fotos con alguien vistas | Fotos sin nadie miradas | Fotos sin nadie en las que ve a alguien | Lo más seguro sin nadie |");
         output.WriteLine("|---|---|---|---|---|---|");
@@ -80,7 +81,7 @@ public static class PeopleCommand
             output.WriteLine($"Sin etiquetar, fuera de la prueba: {string.Join(", ", unlabelled)}.");
         }
 
-        return 0;
+        return JudgeCommand.TellDamaged(damaged, output);
     }
 
     private static YoloxPersonDetector Detector(INeuralNetwork network, string path)
