@@ -39,7 +39,8 @@ Pulsa **AJUSTES DE LA APP** (abre "Información de la aplicación" de VigíaHud)
 | Notificaciones | Ficha de la app > Notificaciones | Permitidas (la notificación permanente es lo que mantiene vivo el servicio) |
 | Cámara | Ficha de la app > Permisos | Permitida |
 
-Y en **Ajustes > Batería**: desactiva el ahorro de energía y cualquier "optimización inteligente" o "modo de
+Y en **Ajustes > Batería**: desactiva el Modo Ahorro de Batería **y su encendido automático al bajar de cierto nivel** (30 % de
+fábrica; por `adb` se ve en `settings get system power_save_open_level_switch`, pero no se deja cambiar), y cualquier "optimización inteligente" o "modo de
 reposo" que afecte a VigíaHud.
 
 ## 3. Candado en recientes

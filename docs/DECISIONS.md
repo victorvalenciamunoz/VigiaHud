@@ -674,7 +674,9 @@ Formato: contexto → decisión → alternativas descartadas.
     las sombras solo despiertan al modelo, y ni la cortina ni la luz del techo lo engañaron; una noche vacía son fotos negras.
   - El juez tiene dos partes: **2 o 3 grabaciones de 2-3 min en otros sitios**, con gente cerca, lejos y quieta y un trozo sin
     nadie (`secuencias.md`), y **el móvil armado varios días en la casa vacía**, contando los avisos falsos.
-- Por decidir, antes de ver los resultados: cuántos días, y cuántos fallos y falsas alarmas se aceptan.
+- Criterio (del autor, 2026-12-29, antes de ver los resultados): **7 días armado** en la casa vacía con **1 aviso falso como
+  mucho**; en las grabaciones de otros sitios, **todas** las visitas cerca de la cámara y **2 de cada 3** por el fondo o
+  sentado. La semana comprueba además que aguanta sin que nadie lo toque.
 - Límites: los días armado cuentan falsas alarmas, no a quién se le escapa; eso solo lo miden las grabaciones, que son pocas
   y darán una idea, no un porcentaje fino. El sol no se ha probado por separado. La noche queda para la fase 5.
 - Alternativas: grabar las cuatro (descartado: horas de grabación y etiquetado para preguntas ya contestadas o que los días

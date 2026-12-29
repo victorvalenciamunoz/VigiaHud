@@ -116,11 +116,11 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
   - [x] 7.1 `/probar`, en el código (2026-12-28, DECISIONS 036).
   - [x] 7.2 En el OPPO (2026-12-28): en un sitio bueno dice que sí y en uno malo que no.
 - [ ] Paso 8 — Juez de la fase (DECISIONS 037); tabla aquí:
-  - [ ] El autor decide cuántos días y cuántos fallos y falsas alarmas se aceptan, antes de ver los resultados.
+  - [x] Criterio (2026-12-29): 1 aviso falso como mucho en 7 días; todas las visitas de cerca y 2 de cada 3 de lejos o sentado.
   - [ ] El autor graba y etiqueta 2 o 3 grabaciones de 2-3 min en otros sitios (`docs/secuencias.md`).
-  - [ ] El móvil armado varios días en la casa vacía, contando los avisos falsos.
+  - [ ] El móvil armado 7 días en la casa vacía, contando los avisos falsos.
 
-**Para seguir (2026-12-29):** de la fase solo falta el paso 8, y lo primero es que el autor fije el criterio. El OPPO
+**Para seguir (2026-12-29):** de la fase solo falta el paso 8, y empieza por las grabaciones del autor. El OPPO
 tiene instalada en Release la versión de `7cd9147`; se actualiza solo con `adb install -r` (`MOVIL.md`, 6 y 7).
 
 ### Cómo se validó
@@ -256,8 +256,8 @@ Pequeños:
 
 ## Por ver de las fases cerradas
 
-- El almacenamiento del OPPO estaba al 93 % el 2026-12-29 (3,4 GB libres), y VigíaHud ocupa unos MB: el resto es de otras apps. Con
-  menos de 1,5 GB no se puede grabar, y un móvil tan lleno va más lento: una instalación por wifi no llegó a terminar en 200 s.
+- ColorOS enciende solo el ahorro de batería al bajar del 30 % (pasó la noche del 28; la vigilancia aguantó). El ahorro está
+  apagado; el encendido automático seguía puesto el 2026-12-29 y por `adb` no se puede quitar: lo cambia el autor en Ajustes.
 - Android se reinició por dentro, sin apagar el móvil, el 2026-12-28 a las 18:13 UTC. La vigilancia volvió sola: hueco de 4 min
   47 s. No fue la app: el sistema se bloqueó durante su propia optimización de aplicaciones, que hace cuando el móvil está
   cargando y quieto. Sospechas sin comprobar: las tres instalaciones de ese día y el almacenamiento al 90 %. Mirar si se repite.
