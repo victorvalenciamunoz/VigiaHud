@@ -118,10 +118,10 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
 - [ ] Paso 8 — Juez de la fase (DECISIONS 037 y 039); resultados aquí:
   - [x] Criterio (2026-12-29): 1 aviso falso como mucho en 7 días; le ve en los 3 `/probar` de cerca y en 2 de los 3 de lejos o
     sentado.
-  - [ ] En la segunda residencia, con luz: 3 `/probar` cruzando cerca y 3 por el fondo o sentándose.
-  - [ ] El móvil armado 7 días en la casa vacía, contando los avisos falsos.
+  - [ ] En casa del autor, con luz: 3 `/probar` cruzando cerca y 3 por el fondo o sentándose.
+  - [ ] 7 días seguidos en casa del autor, con vida normal: cada foto guardada sin nadie es un aviso falso. Traerlas a mitad de semana.
 
-**Para seguir (2026-12-29):** de la fase solo falta el paso 8, y empieza cuando el autor coloque el móvil en la segunda residencia. El OPPO
+**Para seguir (2026-12-29):** de la fase solo falta el paso 8, y empieza cuando el autor coloque el móvil y haga los seis `/probar`. El OPPO
 tiene instalada en Release la versión de `7cd9147`; se actualiza solo con `adb install -r` (`MOVIL.md`, 6 y 7).
 
 ### Cómo se validó

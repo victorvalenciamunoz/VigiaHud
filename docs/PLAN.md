@@ -52,9 +52,9 @@ Objetivo: saber si hay alguien, en cualquier habitación, sin ajustar nada al ca
   visto a alguien. No ajusta nada: dice si ese sitio vale.
 - Consola: pasar la detección sobre secuencias grabadas y sacar métricas.
 
-**Juez** (DECISIONS 039), en el sitio donde se va a quedar y con luz: tres `/probar` cruzando cerca (le ve en los tres) y tres por el
-fondo o sentándose (le ve al menos en dos). Después, 7 días armado en la casa vacía con un aviso falso como mucho. Resultados
-en STATUS.md. Las grabaciones etiquetadas sirvieron para elegir el modelo y los valores, y quedan para comparar cambios.
+**Juez** (DECISIONS 039), con el móvil en su sitio y con luz: tres `/probar` cruzando cerca (le ve en los tres) y tres por el
+fondo o sentándose (le ve al menos en dos). Después, 7 días en casa del autor, con vida normal, y un aviso falso como mucho: el que
+llega con una foto sin nadie. Resultados en STATUS.md. Las grabaciones etiquetadas sirvieron para elegir el modelo y los valores, y quedan para comparar cambios.
 
 ## Fase 5 — Ráfagas y detalles
 

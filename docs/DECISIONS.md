@@ -701,11 +701,17 @@ Formato: contexto → decisión → alternativas descartadas.
 ## 039 — El juez de la fase usa /probar en vez de grabaciones de otros sitios
 - Contexto: la 037 pedía 2 o 3 grabaciones de otros sitios para saber a quién se le escapa. El autor preguntó para qué hacían
   falta. `/probar` contesta lo mismo, en el móvil de verdad y en el sitio donde se queda, sin grabar ni etiquetar.
-- Decisión (del autor, 2026-12-29), al colocar el móvil en la segunda residencia y con luz:
+- Decisión (del autor, 2026-12-29), con el móvil en su sitio y con luz:
   - **3 `/probar` cruzando cerca**: tiene que verle en los 3.
   - **3 `/probar` por el fondo o sentándose**: tiene que verle al menos en 2.
-  - Después, **7 días armado** en la casa vacía, con 1 aviso falso como mucho.
+  - Después, **7 días armado**, con 1 aviso falso como mucho.
   - Los resultados salen del registro (`check: looked=… seen=… moved=…`). Sustituye en parte a la 037.
+- Cambio (del autor, 2026-12-29): todo se hace **en su casa, con vida normal**, sin esperar a la segunda residencia ni a que esté
+  vacía. La app no depende del sitio, y cada aviso trae su foto: si no sale nadie, es falso.
+  - Armado o desarmado: desarmado también guarda la foto de cada visita. El móvil guarda las 200 últimas; se traen a mitad de
+    semana para no perder ninguna.
+  - Límite: mientras ve a alguien no hay más avisos, así que ahí no se notaría uno falso. Cuentan los ratos sin nadie delante.
+  - Al llevarlo a la segunda residencia, un `/probar` dice si el sitio vale.
 - Se pierde: un `/probar` no se puede repetir con otro modelo u otros valores. Si uno sale mal, se graba esa escena para ver por
   qué falla.
 - Límite: seis pruebas en un sitio y con una luz dicen si ese sitio vale, no cómo iría en cualquier otro. Para eso está
