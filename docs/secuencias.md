@@ -1,6 +1,6 @@
 # Grabaciones de prueba
 
-Las escenas con las que se ajusta y se juzga la detección (fase 3, DECISIONS 024, 025 y 037). Son el interior
+Las escenas con las que se ajusta y se juzga la detección (fase 3, DECISIONS 024, 025 y 039). Son el interior
 de una casa: **las grabaciones no entran nunca en el repo**. Viven en `%USERPROFILE%\.vigiahud\secuencias\`, cada una
 con su fichero de etiquetas al lado. Aquí solo va la lista, con la huella de cada fichero para saber sobre qué
 grabaciones exactas se hizo cada tabla.
@@ -32,16 +32,9 @@ persona hay que quedarse fuera de la imagen (si se sale, se etiqueta).
 | `luz-techo` | Sin nadie a la vista: encender y apagar la luz del techo varias veces. |
 | `cortina` | Sin nadie a la vista: una cortina o persiana que se mueve (ventana abierta o a mano desde fuera de la imagen). |
 
-## Lote del juez (otros sitios)
+## Otras grabaciones
 
-Dos o tres grabaciones de 2 o 3 minutos, en otras habitaciones o en la segunda residencia, con luz: `sitio-1`, `sitio-2`…
-Se graban y se etiquetan sin cambiar antes ningún valor. En cada una:
-
-- cruzar cerca de la cámara y cruzar por el fondo, lo más lejos posible;
-- sentarse o quedarse quieto un rato;
-- dejar un trozo sin nadie.
-
-Si en alguna entra el sol y mueve sombras, mejor.
+El juez de la fase ya no las usa: va con `/probar` (DECISIONS 039). Si una prueba sale mal, se graba esa escena para ver por qué falla.
 
 ## Lista
 

@@ -115,12 +115,13 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
 - [x] Paso 7 — Comprobación al colocar el móvil, pedida por Telegram:
   - [x] 7.1 `/probar`, en el código (2026-12-28, DECISIONS 036).
   - [x] 7.2 En el OPPO (2026-12-28): en un sitio bueno dice que sí y en uno malo que no.
-- [ ] Paso 8 — Juez de la fase (DECISIONS 037); tabla aquí:
-  - [x] Criterio (2026-12-29): 1 aviso falso como mucho en 7 días; todas las visitas de cerca y 2 de cada 3 de lejos o sentado.
-  - [ ] El autor graba y etiqueta 2 o 3 grabaciones de 2-3 min en otros sitios (`docs/secuencias.md`).
+- [ ] Paso 8 — Juez de la fase (DECISIONS 037 y 039); resultados aquí:
+  - [x] Criterio (2026-12-29): 1 aviso falso como mucho en 7 días; le ve en los 3 `/probar` de cerca y en 2 de los 3 de lejos o
+    sentado.
+  - [ ] En la segunda residencia, con luz: 3 `/probar` cruzando cerca y 3 por el fondo o sentándose.
   - [ ] El móvil armado 7 días en la casa vacía, contando los avisos falsos.
 
-**Para seguir (2026-12-29):** de la fase solo falta el paso 8, y empieza por las grabaciones del autor. El OPPO
+**Para seguir (2026-12-29):** de la fase solo falta el paso 8, y empieza cuando el autor coloque el móvil en la segunda residencia. El OPPO
 tiene instalada en Release la versión de `7cd9147`; se actualiza solo con `adb install -r` (`MOVIL.md`, 6 y 7).
 
 ### Cómo se validó

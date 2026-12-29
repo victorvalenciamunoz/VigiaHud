@@ -52,10 +52,9 @@ Objetivo: saber si hay alguien, en cualquier habitación, sin ajustar nada al ca
   visto a alguien. No ajusta nada: dice si ese sitio vale.
 - Consola: pasar la detección sobre secuencias grabadas y sacar métricas.
 
-**Juez:** secuencias etiquetadas (con y sin persona, cambios de luz, sombras) de varias habitaciones, alturas y luces.
-Los valores se eligen con unas y se comprueban con otras de sitios que no se hayan usado para elegir. Tabla de falsas
-alarmas y detecciones perdidas en STATUS.md, solo con movimiento y con el modelo.
-Además, el móvil armado varios días en la casa vacía, contando los avisos falsos (DECISIONS 037).
+**Juez** (DECISIONS 039), en el sitio donde se va a quedar y con luz: tres `/probar` cruzando cerca (le ve en los tres) y tres por el
+fondo o sentándose (le ve al menos en dos). Después, 7 días armado en la casa vacía con un aviso falso como mucho. Resultados
+en STATUS.md. Las grabaciones etiquetadas sirvieron para elegir el modelo y los valores, y quedan para comparar cambios.
 
 ## Fase 5 — Ráfagas y detalles
 

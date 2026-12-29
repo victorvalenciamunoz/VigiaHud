@@ -697,3 +697,16 @@ Formato: contexto → decisión → alternativas descartadas.
   pero lo diría.
 - Alternativas: cumplir la última orden aunque sea vieja (descartado: desarma sin que nadie lo espere); no cumplir ninguna
   (descartado: un `/armar` perdido deja la casa sin avisos).
+
+## 039 — El juez de la fase usa /probar en vez de grabaciones de otros sitios
+- Contexto: la 037 pedía 2 o 3 grabaciones de otros sitios para saber a quién se le escapa. El autor preguntó para qué hacían
+  falta. `/probar` contesta lo mismo, en el móvil de verdad y en el sitio donde se queda, sin grabar ni etiquetar.
+- Decisión (del autor, 2026-12-29), al colocar el móvil en la segunda residencia y con luz:
+  - **3 `/probar` cruzando cerca**: tiene que verle en los 3.
+  - **3 `/probar` por el fondo o sentándose**: tiene que verle al menos en 2.
+  - Después, **7 días armado** en la casa vacía, con 1 aviso falso como mucho.
+  - Los resultados salen del registro (`check: looked=… seen=… moved=…`). Sustituye en parte a la 037.
+- Se pierde: un `/probar` no se puede repetir con otro modelo u otros valores. Si uno sale mal, se graba esa escena para ver por
+  qué falla.
+- Límite: seis pruebas en un sitio y con una luz dicen si ese sitio vale, no cómo iría en cualquier otro. Para eso está
+  `/probar` cada vez que se coloca el móvil.
