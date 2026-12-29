@@ -708,8 +708,9 @@ Formato: contexto → decisión → alternativas descartadas.
   - Los resultados salen del registro (`check: looked=… seen=… moved=…`). Sustituye en parte a la 037.
 - Cambio (del autor, 2026-12-29): todo se hace **en su casa, con vida normal**, sin esperar a la segunda residencia ni a que esté
   vacía. La app no depende del sitio, y cada aviso trae su foto: si no sale nadie, es falso.
-  - Armado o desarmado: desarmado también guarda la foto de cada visita. El móvil guarda las 200 últimas; se traen a mitad de
-    semana para no perder ninguna.
+  - Armado o desarmado: desarmado también guarda la foto de cada visita. El móvil guarda las 200 últimas y el 29 hizo
+    cuatro en media hora: se traen al PC cada día durante la
+    prueba para no perder ninguna.
   - Límite: mientras ve a alguien no hay más avisos, así que ahí no se notaría uno falso. Cuentan los ratos sin nadie delante.
   - Al llevarlo a la segunda residencia, un `/probar` dice si el sitio vale.
 - Se pierde: un `/probar` no se puede repetir con otro modelo u otros valores. Si uno sale mal, se graba esa escena para ver por

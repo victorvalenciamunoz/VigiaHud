@@ -119,7 +119,9 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
   - [x] Criterio (2026-12-29): 1 aviso falso como mucho en 7 días; le ve en los 3 `/probar` de cerca y en 2 de los 3 de lejos o
     sentado.
   - [ ] En casa del autor, con luz: 3 `/probar` cruzando cerca y 3 por el fondo o sentándose.
-  - [ ] 7 días seguidos en casa del autor, con vida normal: cada foto guardada sin nadie es un aviso falso. Traerlas a mitad de semana.
+  - [ ] 7 días seguidos en casa del autor, con vida normal: cada foto guardada sin nadie es un aviso falso. Traerlas al PC cada día (caben 200).
+  - Adelanto (2026-12-29), en otra habitación, con el móvil en el suelo y desarmado: 4 fotos guardadas en media hora (64-68 %), las 4
+    con alguien de verdad, aunque solo se le ven las piernas al fondo. No cuenta para los 7 días.
 
 **Para seguir (2026-12-29):** de la fase solo falta el paso 8, y empieza cuando el autor coloque el móvil y haga los seis `/probar`. El OPPO
 tiene instalada en Release la versión de `7cd9147`; se actualiza solo con `adb install -r` (`MOVIL.md`, 6 y 7).
