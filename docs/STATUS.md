@@ -118,13 +118,16 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
 - [ ] Paso 8 — Juez de la fase (DECISIONS 037 y 039); resultados aquí:
   - [x] Criterio (2026-12-29): 1 aviso falso como mucho en 7 días; le ve en los 3 `/probar` de cerca y en 2 de los 3 de lejos o
     sentado.
-  - [ ] En casa del autor, con luz: 3 `/probar` cruzando cerca y 3 por el fondo o sentándose.
-  - [ ] 7 días seguidos en casa del autor, con vida normal: cada foto guardada sin nadie es un aviso falso. Traerlas al PC cada día (caben 200).
+  - [x] En casa del autor, con luz (2026-12-29): **le ve en los 6 `/probar`** (hacían falta los 3 de cerca y 2 de los 3 de lejos o
+    sentado). Fotos con él, de las miradas: 1 de 4, 1 de 4, 1 de 3, 3 de 8, 3 de 6 y 4 de 12. En tres sale en una sola foto: un
+    cruce rápido deja poco margen.
+  - [ ] 7 días seguidos en casa del autor, con vida normal, **del 2026-12-29 a las 12:06 UTC al 2027-01-05**: cada foto guardada
+    sin nadie es un aviso falso. Traerlas al PC cada día (caben 200). Avisos falsos hasta ahora: 0.
   - Adelanto (2026-12-29), en otra habitación, con el móvil en el suelo y desarmado: 4 fotos guardadas en media hora (64-68 %), las 4
     con alguien de verdad, aunque solo se le ven las piernas al fondo. No cuenta para los 7 días.
 
-**Para seguir (2026-12-29):** de la fase solo falta el paso 8, y empieza cuando el autor coloque el móvil y haga los seis `/probar`. El OPPO
-tiene instalada en Release la versión de `7cd9147`; se actualiza solo con `adb install -r` (`MOVIL.md`, 6 y 7).
+**Para seguir (2026-12-29):** de la fase solo faltan los 7 días del paso 8, ya en marcha; al acabar, resultado aquí y PR 21 fuera de
+borrador. El OPPO tiene instalada en Release la versión de `7cd9147`; se actualiza solo con `adb install -r` (`MOVIL.md`, 6 y 7).
 
 ### Cómo se validó
 
