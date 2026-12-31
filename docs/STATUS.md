@@ -123,19 +123,21 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
     cruce rápido deja poco margen.
   - [ ] 7 días seguidos en casa del autor, con vida normal, **del 2026-12-29 a las 12:06 UTC al 2027-01-05**: cada foto guardada
     sin nadie es un aviso falso. Traerlas al PC cada día (caben 200). Avisos falsos hasta ahora: 0.
+    Corte de menos de un minuto el 2026-12-31 a las 08:33 UTC, al instalar el arreglo del latido.
   - Adelanto (2026-12-29), en otra habitación, con el móvil en el suelo y desarmado: 4 fotos guardadas en media hora (64-68 %), las 4
     con alguien de verdad, aunque solo se le ven las piernas al fondo. No cuenta para los 7 días.
 
 **Para seguir (2026-12-29):** de la fase solo faltan los 7 días del paso 8, ya en marcha; al acabar, resultado aquí y PR 21 fuera de
-borrador. El OPPO tiene instalada en Release la versión de `7cd9147`; se actualiza solo con `adb install -r` (`MOVIL.md`, 6 y 7).
+borrador. El OPPO tiene instalada en Release la versión de `8acaf94` (2026-12-31); se actualiza solo con `adb install -r` (`MOVIL.md`, 6 y 7).
 
-**Latido diario que no salía (2026-12-31, DECISIONS 040):** arreglado en el código. Falta instalarlo en el OPPO (`MOVIL.md`, 6 y 7),
-apuntar aquí el corte en los 7 días y ver llegar el de las 09:00 del día siguiente. Hasta entonces, que no llegue no dice nada.
+**Latido diario que no salía (2026-12-31, DECISIONS 040):** arreglado e instalado en el OPPO. Falta ver llegar el del 2027-01-01 a
+las 09:00.
 
 ### Cómo se validó
 
 - Primer latido diario (2026-12-31): 2 tests nuevos; el que reproduce el fallo fallaba antes. 507 en verde, solución con 0 avisos.
-  Sin ver en el móvil.
+  En el OPPO, con `adb install -r`: la vigilancia volvió sola, con las 45 fotos y los ajustes, y `bot_heartbeats_since` quedó
+  guardado. Sin ver aún el latido.
 - Fallos pequeños y margen al 7 % (2026-12-29): 15 tests nuevos (`BotRunnerTests`, `OutboxTests`, `LogReaderTests`), 505 en
   verde, solución con 0 avisos; los que reproducen cada fallo fallaban antes. Consola, con opciones mal escritas y una copia de
   grabación estropeada: lo dice y sigue. En el OPPO, abrir y cerrar la app cinco veces dejaba una pantalla viva cada vez (4 en
