@@ -21,6 +21,7 @@ public sealed class TelegramPollerTests : IAsyncDisposable
     private readonly CancellationTokenSource _stop = new();
     private readonly List<long> _handled = [];
     private readonly List<Outage> _reported = [];
+    private readonly List<long> _givenUp = [];
     private Func<IncomingMessage, Task> _onMessage = _ => Task.CompletedTask;
     private Func<Outage, Task> _onReconnected = _ => Task.CompletedTask;
     private Task? _run;
@@ -182,6 +183,78 @@ public sealed class TelegramPollerTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task A_message_that_can_never_be_answered_is_given_up_and_lets_the_next_ones_through()
+    {
+        _onMessage = message => message.UpdateId == 10
+            ? throw new TelegramUnavailableException("sendPhoto: no answer in 60 s")
+            : Task.CompletedTask;
+        for (var i = 0; i < TelegramPoller.MaxAttempts; i++)
+        {
+            _telegram.Returns(Batch(12, 10, 11));
+        }
+
+        Run();
+        await AdvanceAsync(timers: 1, TimeSpan.FromSeconds(2));
+        await AdvanceAsync(timers: 2, TimeSpan.FromSeconds(2));
+        await _telegram.WaitForPollsAsync(4);
+
+        Assert.Equal([10, 10, 10, 11], _handled);
+        Assert.Equal([10], _givenUp);
+        Assert.Equal(12, _telegram.Polls[3].Offset);
+        Assert.Contains((LogKind.Error, "telegram: update 10 given up after 3 attempts: TelegramUnavailableException: sendPhoto: no answer in 60 s"), _log.Lines);
+    }
+
+    [Fact]
+    public async Task Failed_polls_do_not_use_up_the_attempts_of_a_message()
+    {
+        var failOnce = true;
+        _onMessage = _ =>
+        {
+            if (failOnce)
+            {
+                failOnce = false;
+                throw new TelegramUnavailableException("sendMessage: No such host is known.");
+            }
+
+            return Task.CompletedTask;
+        };
+        _telegram.Returns(Batch(11, 10)).FailsTimes(4, NoNetwork).Returns(Batch(11, 10));
+
+        Run();
+        int[] waits = [2, 4, 8, 16, 32];
+        for (var i = 0; i < waits.Length; i++)
+        {
+            await AdvanceAsync(timers: i + 1, TimeSpan.FromSeconds(waits[i]));
+        }
+
+        await _telegram.WaitForPollsAsync(7);
+
+        Assert.Equal([10, 10], _handled);
+        Assert.Empty(_givenUp);
+    }
+
+    [Fact]
+    public async Task Each_message_has_its_own_attempts()
+    {
+        var failures = new Dictionary<long, int> { [10] = 2, [11] = 2 };
+        _onMessage = message => failures[message.UpdateId]-- > 0
+            ? throw new TelegramUnavailableException("sendMessage: no answer in 60 s")
+            : Task.CompletedTask;
+        _telegram.Returns(Batch(12, 10, 11)).Returns(Batch(12, 10, 11)).Returns(Batch(12, 10, 11)).Returns(Batch(12, 11)).Returns(Batch(12, 11));
+
+        Run();
+        for (var i = 1; i <= 4; i++)
+        {
+            await AdvanceAsync(timers: i, TimeSpan.FromSeconds(2));
+        }
+
+        await _telegram.WaitForPollsAsync(6);
+
+        Assert.Equal([10, 10, 10, 11, 11, 11], _handled);
+        Assert.Empty(_givenUp);
+    }
+
+    [Fact]
     public async Task An_outage_report_that_cannot_be_sent_is_sent_after_the_next_outage()
     {
         var failOnce = true;
@@ -308,6 +381,11 @@ public sealed class TelegramPollerTests : IAsyncDisposable
             {
                 await _onReconnected(outage);
                 lock (_reported) { _reported.Add(outage); }
+            },
+            (message, _) =>
+            {
+                lock (_givenUp) { _givenUp.Add(message.UpdateId); }
+                return Task.CompletedTask;
             },
             _stop.Token);
     }

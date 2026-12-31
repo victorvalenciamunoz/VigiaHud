@@ -7,6 +7,8 @@ using Android.OS;
 using Android.Views;
 using Java.Lang;
 using VigiaHud.Core.Logging;
+using VigiaHud.Core.Motion;
+using VigiaHud.Core.People;
 using VigiaHud.Core.Recording;
 using Exception = System.Exception;
 using Image = Android.Media.Image;
@@ -20,10 +22,11 @@ namespace VigiaHud.App.Platforms.Android.Watch;
 /// and one frame handed out as a JPEG each time <see cref="CaptureOne"/> asks. A stream rather than single stills
 /// because a still from an idle session comes out black (exposure never converges; seen on the OPPO on 2026-10-22),
 /// and because phase 3 will want frames continuously anyway. If Android takes the camera away (another app opens it),
-/// it is reopened as soon as the camera service says it is free again, with a timed fallback, and the CPU is held
-/// awake meanwhile (DECISIONS 013): a streaming camera keeps the phone awake on its own, a lost one does not, and a
-/// timer on a sleeping CPU does not tick (15 min lost on the OPPO on 2026-10-26). Every failure goes to the log and to
-/// <c>onFailure</c>; nothing here throws into the service.
+/// it is reopened as soon as the camera service says it is free again, with a timed fallback; if it goes silent
+/// without Android saying anything (stalled stream, an opening that never answers), it is closed and reopened too
+/// (DECISIONS 030). The CPU is held awake meanwhile (DECISIONS 013): a streaming camera keeps the phone awake on its
+/// own, a lost one does not, and a timer on a sleeping CPU does not tick (15 min lost on the OPPO on 2026-10-26). Every
+/// failure goes to the log and to <c>onFailure</c>; nothing here throws into the service.
 /// </summary>
 public sealed class CameraCapturer : IDisposable
 {
@@ -32,9 +35,14 @@ public sealed class CameraCapturer : IDisposable
     private static readonly TimeSpan ReopenDelay = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan RecoveryHold = TimeSpan.FromMinutes(2);
 
+    /// <summary>
+    /// Open or opening and no frame for this long: stuck. The stream gives 15 a second and opening takes a second or two.
+    /// </summary>
+    private static readonly TimeSpan StallLimit = TimeSpan.FromSeconds(30);
+
     private readonly Context _context;
     private readonly IWatchLog _log;
-    private readonly Action<byte[]> _onFrame;
+    private readonly Action<byte[], Func<LumaImage>, Func<RgbImage>> _onFrame;
     private readonly Action<string> _onFailure;
     private readonly Recorder? _recorder;
     private readonly HandlerThread _thread;
@@ -48,6 +56,9 @@ public sealed class CameraCapturer : IDisposable
     private const int StillMinWidth = 1280;
     private const int StillJpegQuality = 85;
 
+    /// <summary>How long a photo may take; shorter than what <see cref="WatchService"/> waits, which covers a stuck camera thread.</summary>
+    private static readonly TimeSpan StillLimit = TimeSpan.FromSeconds(4);
+
     private CameraDevice? _camera;
     private CameraCaptureSession? _session;
     private ImageReader? _reader;
@@ -56,12 +67,20 @@ public sealed class CameraCapturer : IDisposable
     private Size _size = new(MinWidth, MinWidth * 3 / 4);
     private string? _cameraId;
     private bool _grabNext;
+
+    /// <summary>Which opening the callbacks belong to: one given up as stuck may still answer later, and must not touch the new one.</summary>
+    private int _attempt;
+
+    /// <summary>Real time of the last frame, or of the start of the opening if none has come since.</summary>
+    private long _lastSignMs;
     private bool _opening;
     private bool _lost;
     private bool _disposed;
 
+    /// <param name="onFrame">On the camera's thread: the JPEG, and the same frame small and grey, as the recordings keep it, and in
+    /// colour; both as the sensor sees them (lying on their side), made only if asked for and by whoever asks.</param>
     /// <param name="recorder">Test recordings (DECISIONS 024): offered every streamed frame, it keeps one a second while recording.</param>
-    public CameraCapturer(Context context, IWatchLog log, Action<byte[]> onFrame, Action<string> onFailure, Recorder? recorder = null)
+    public CameraCapturer(Context context, IWatchLog log, Action<byte[], Func<LumaImage>, Func<RgbImage>> onFrame, Action<string> onFailure, Recorder? recorder = null)
     {
         _context = context;
         _log = log;
@@ -87,11 +106,12 @@ public sealed class CameraCapturer : IDisposable
     public void Open() => _handler.Post(OpenOnCameraThread);
 
     /// <summary>
-    /// For the watchdog: if the camera is lost and not being reopened, try now instead of waiting for a timer that
-    /// may not have ticked while the CPU slept.
+    /// For the watchdog: if the camera is lost or stuck and not being reopened, try now instead of waiting for a timer
+    /// that may not have ticked while the CPU slept.
     /// </summary>
     public void EnsureStreaming() => _handler.Post(() =>
     {
+        CloseIfStalled();
         if (_disposed || !_lost || _opening || _camera is not null)
         {
             return;
@@ -109,6 +129,11 @@ public sealed class CameraCapturer : IDisposable
     public void CaptureOne() => _handler.Post(() =>
     {
         if (_disposed)
+        {
+            return;
+        }
+
+        if (CloseIfStalled())
         {
             return;
         }
@@ -161,7 +186,9 @@ public sealed class CameraCapturer : IDisposable
                 request.Set(CaptureRequest.JpegOrientation!, Java.Lang.Integer.ValueOf(jpegOrientation));
                 request.Set(CaptureRequest.JpegQuality!, Java.Lang.Byte.ValueOf((sbyte)StillJpegQuality));
                 _still = done;
-                _session.Capture(request.Build(), null, _handler);
+                _session.Capture(request.Build(), new StillCallback(this, done), _handler);
+                // In case the camera says nothing at all: a photo left waiting would hold back all the next ones.
+                _handler.PostDelayed(() => GiveUpStill(done, $"no photo from the camera in {StillLimit.TotalSeconds:0} s"), (long)StillLimit.TotalMilliseconds);
             }
             catch (Exception error)
             {
@@ -171,6 +198,22 @@ public sealed class CameraCapturer : IDisposable
             }
         });
         return done.Task;
+    }
+
+    /// <summary>
+    /// Ends the wait for a photo that will not come, so that the next request takes a new one instead of waiting for it.
+    /// Nothing if that photo was already answered. On the camera thread.
+    /// </summary>
+    private void GiveUpStill(TaskCompletionSource<byte[]?> still, string reason)
+    {
+        if (_still != still)
+        {
+            return;
+        }
+
+        _still = null;
+        _log.Write(LogKind.Error, $"photo capture failed: {reason}");
+        still.TrySetResult(null);
     }
 
     public void Dispose()
@@ -204,6 +247,8 @@ public sealed class CameraCapturer : IDisposable
             if (id is null)
             {
                 Fail("no back camera found");
+                // The camera service may not list it yet, right after a boot for instance: keep trying.
+                MarkLost();
                 return;
             }
 
@@ -221,7 +266,8 @@ public sealed class CameraCapturer : IDisposable
             _stillReader.SetOnImageAvailableListener(new StillListener(this), _handler);
             _log.Write(LogKind.Info, $"camera {id} opening at {_size.Width}x{_size.Height}, photos at {still.Width}x{still.Height}");
             _opening = true;
-            _manager.OpenCamera(id, new DeviceCallback(this), _handler);
+            _lastSignMs = SystemClock.ElapsedRealtime();
+            _manager.OpenCamera(id, new DeviceCallback(this, ++_attempt), _handler);
         }
         catch (CameraAccessException busy) when (busy.Reason == CameraAccessErrorType.InUse)
         {
@@ -249,7 +295,7 @@ public sealed class CameraCapturer : IDisposable
         try
         {
 #pragma warning disable CA1422 // The SessionConfiguration overload is API 28+; this one still works and is simpler.
-            camera.CreateCaptureSession(new List<Surface> { _reader!.Surface!, _stillReader!.Surface! }, new SessionCallback(this), _handler);
+            camera.CreateCaptureSession(new List<Surface> { _reader!.Surface!, _stillReader!.Surface! }, new SessionCallback(this, _attempt), _handler);
 #pragma warning restore CA1422
         }
         catch (Exception error)
@@ -308,6 +354,8 @@ public sealed class CameraCapturer : IDisposable
                 return;
             }
 
+            _lastSignMs = SystemClock.ElapsedRealtime();
+
             // Asked every frame (15 a second), but it only says yes once a second while a test recording runs.
             var record = _recorder?.WantsFrame() == true;
             if (!_grabNext && !record)
@@ -326,7 +374,7 @@ public sealed class CameraCapturer : IDisposable
             if (_grabNext)
             {
                 _grabNext = false;
-                _onFrame(jpeg);
+                _onFrame(jpeg, frame.ToGrey, frame.ToRgb);
             }
         }
         catch (Exception error)
@@ -390,6 +438,10 @@ public sealed class CameraCapturer : IDisposable
         byte[] U, int URowStride, int UPixelStride,
         byte[] V, int VRowStride, int VPixelStride)
     {
+        public LumaImage ToGrey() => LumaImage.Reduce(Y, Width, Height, YRowStride, Recorder.ReduceFactor);
+
+        public RgbImage ToRgb() => RgbImage.FromYuv(Width, Height, Y, YRowStride, U, URowStride, UPixelStride, V, VRowStride, VPixelStride);
+
         public static Planes Copy(Image image)
         {
             var planes = image.GetPlanes()!;
@@ -417,6 +469,22 @@ public sealed class CameraCapturer : IDisposable
         Fail(reason);
         CloseOnCameraThread();
         MarkLost();
+    }
+
+    /// <summary>
+    /// If the camera is open or opening but has given no frame for <see cref="StallLimit"/>, closes it and arranges the
+    /// reopening. Real time, sleep included: a phone that slept that long was not streaming.
+    /// </summary>
+    private bool CloseIfStalled()
+    {
+        var silentMs = SystemClock.ElapsedRealtime() - _lastSignMs;
+        if ((!_opening && _camera is null) || silentMs < (long)StallLimit.TotalMilliseconds)
+        {
+            return false;
+        }
+
+        OnCameraLost($"camera stalled {(_opening ? "while opening" : "without frames")} for {silentMs / 1000} s; closing it");
+        return true;
     }
 
     /// <summary>Opening raced another app for the camera and lost: not a fault, just wait for it to be free.</summary>
@@ -447,7 +515,7 @@ public sealed class CameraCapturer : IDisposable
 
     private void OnCameraAvailable(string cameraId)
     {
-        if (_disposed || !_lost || _opening || _camera is not null || cameraId != _cameraId)
+        if (_disposed || !_lost || _opening || _camera is not null || (_cameraId is not null && cameraId != _cameraId))
         {
             return;
         }
@@ -565,14 +633,37 @@ public sealed class CameraCapturer : IDisposable
         return ordered.FirstOrDefault(s => s.Width >= MinWidth) ?? ordered.First();
     }
 
-    private sealed class DeviceCallback(CameraCapturer owner) : CameraDevice.StateCallback
+    private sealed class DeviceCallback(CameraCapturer owner, int attempt) : CameraDevice.StateCallback
     {
-        public override void OnOpened(CameraDevice camera) => owner.OnCameraOpened(camera);
+        public override void OnOpened(CameraDevice camera)
+        {
+            if (attempt == owner._attempt && owner._opening)
+            {
+                owner.OnCameraOpened(camera);
+            }
+            else
+            {
+                camera.Close();
+            }
+        }
 
-        public override void OnDisconnected(CameraDevice camera) => owner.OnCameraLost("camera disconnected");
+        public override void OnDisconnected(CameraDevice camera)
+        {
+            camera.Close();
+            if (IsCurrent)
+            {
+                owner.OnCameraLost("camera disconnected");
+            }
+        }
 
         public override void OnError(CameraDevice camera, CameraError error)
         {
+            camera.Close();
+            if (!IsCurrent)
+            {
+                return;
+            }
+
             if (error == CameraError.CameraInUse)
             {
                 owner.OnCameraBusy();
@@ -582,19 +673,44 @@ public sealed class CameraCapturer : IDisposable
                 owner.OnCameraLost($"camera error {error}");
             }
         }
+
+        /// <summary>Not after it was given up: that loss is already logged and its reopening arranged.</summary>
+        private bool IsCurrent => attempt == owner._attempt && (owner._opening || owner._camera is not null);
     }
 
-    private sealed class SessionCallback(CameraCapturer owner) : CameraCaptureSession.StateCallback
+    private sealed class SessionCallback(CameraCapturer owner, int attempt) : CameraCaptureSession.StateCallback
     {
-        public override void OnConfigured(CameraCaptureSession session) => owner.OnSessionConfigured(session);
+        public override void OnConfigured(CameraCaptureSession session)
+        {
+            if (attempt == owner._attempt)
+            {
+                owner.OnSessionConfigured(session);
+            }
+        }
 
-        public override void OnConfigureFailed(CameraCaptureSession session) => owner.OnCameraLost("camera session configure failed");
+        public override void OnConfigureFailed(CameraCaptureSession session)
+        {
+            if (attempt == owner._attempt && owner._camera is not null)
+            {
+                owner.OnCameraLost("camera session configure failed");
+            }
+        }
     }
 
     /// <summary>The camera service telling which cameras are free; how the watch hears another app let go of the camera.</summary>
     private sealed class AvailabilityListener(CameraCapturer owner) : CameraManager.AvailabilityCallback
     {
         public override void OnCameraAvailable(string cameraId) => owner.OnCameraAvailable(cameraId);
+    }
+
+    /// <summary>Hears that a photo failed; a photo that works comes through <see cref="StillListener"/>.</summary>
+    private sealed class StillCallback(CameraCapturer owner, TaskCompletionSource<byte[]?> still) : CameraCaptureSession.CaptureCallback
+    {
+        public override void OnCaptureFailed(CameraCaptureSession session, CaptureRequest request, CaptureFailure failure) =>
+            owner.GiveUpStill(still, $"camera failure {failure.Reason}");
+
+        public override void OnCaptureBufferLost(CameraCaptureSession session, CaptureRequest request, Surface target, long frameNumber) =>
+            owner.GiveUpStill(still, "the camera lost the picture");
     }
 
     private sealed class StillListener(CameraCapturer owner) : Java.Lang.Object, ImageReader.IOnImageAvailableListener

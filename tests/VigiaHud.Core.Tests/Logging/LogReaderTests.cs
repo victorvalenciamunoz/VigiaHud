@@ -44,4 +44,46 @@ public sealed class LogReaderTests : IDisposable
         Assert.Equal(5, LogReader.ReadLast(options, 10).Count);
         Assert.Empty(LogReader.ReadLast(options, 0));
     }
+
+    [Fact]
+    public void Read_last_goes_on_into_the_rotated_files_when_the_current_one_is_short()
+    {
+        var options = new RotatingFileLogOptions(_directory) { MaxFiles = 3 };
+        Directory.CreateDirectory(_directory);
+        File.WriteAllText(options.RotatedPath(2), "2026-10-22T14:00:00.000Z\tstart\tone\n");
+        File.WriteAllText(options.RotatedPath(1), "2026-10-22T14:01:00.000Z\tcapture\ttwo\ngarbage line\n");
+        File.WriteAllText(options.CurrentPath, "2026-10-22T14:02:00.000Z\tstop\tthree\n2026-10-22T14:03:0");
+
+        Assert.Equal(["two", "three"], LogReader.ReadLast(options, 2).Select(e => e.Message));
+        Assert.Equal(["one", "two", "three"], LogReader.ReadLast(options, 9).Select(e => e.Message));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(8)]
+    [InlineData(700)]
+    [InlineData(3000)]
+    [InlineData(5000)]
+    public void Read_last_gives_the_same_as_reading_it_all(int count)
+    {
+        // Longer than several blocks, with accents that a block may start in the middle of, and lines longer than one.
+        var options = new RotatingFileLogOptions(_directory);
+        Directory.CreateDirectory(_directory);
+        File.WriteAllLines(options.CurrentPath, Enumerable.Range(0, 3000).Select(i =>
+            $"2026-10-22T14:00:00.000Z\tinfo\tn{i} {new string('ñ', i % 1000 == 999 ? 20_000 : i % 40)}"));
+
+        Assert.Equal(LogReader.ReadAll(options).TakeLast(count), LogReader.ReadLast(options, count));
+    }
+
+    [Fact]
+    public void Read_last_does_not_go_through_the_whole_log()
+    {
+        var options = new RotatingFileLogOptions(_directory) { MaxFiles = 2 };
+        Directory.CreateDirectory(_directory);
+        File.WriteAllText(options.CurrentPath, "2026-10-22T14:02:00.000Z\tinfo\tone\n2026-10-22T14:03:00.000Z\tinfo\ttwo\n");
+        File.WriteAllText(options.RotatedPath(1), "2026-10-22T14:01:00.000Z\tinfo\told\n");
+        using var untouchable = new FileStream(options.RotatedPath(1), FileMode.Open, FileAccess.Read, FileShare.None);
+
+        Assert.Equal(["one", "two"], LogReader.ReadLast(options, 2).Select(e => e.Message));
+    }
 }

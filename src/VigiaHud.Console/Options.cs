@@ -63,6 +63,24 @@ public sealed class Options
         return new Options(command, argument, named);
     }
 
+    /// <summary>
+    /// Refuses what the command does not know: a misspelt option would otherwise leave its default in silence, and the
+    /// table would be read as if it had been used.
+    /// </summary>
+    public void Allow(bool argument, params string[] names)
+    {
+        if (!argument && Argument is not null)
+        {
+            throw new UsageException($"No sé qué hacer con «{Argument}».{(Argument.StartsWith('-') ? " Las opciones llevan dos guiones." : string.Empty)}");
+        }
+
+        string[] known = [.. names, "carpeta"];
+        if (_named.Keys.FirstOrDefault(n => !known.Contains(n, StringComparer.OrdinalIgnoreCase)) is { } unknown)
+        {
+            throw new UsageException($"«{Command}» no tiene la opción --{unknown}. Tiene: {string.Join(", ", known.Select(k => "--" + k))}.");
+        }
+    }
+
     public TimeSpan? Time(string name)
     {
         if (!_named.TryGetValue(name, out var text))
@@ -93,6 +111,33 @@ public sealed class Options
             : throw new UsageException($"--{name} {text}: tiene que ser un número entero mayor que cero.");
     }
 
+    /// <summary>A number that may have decimals, written with a comma or a point (<c>0,5</c> or <c>0.5</c>).</summary>
+    public double? Decimal(string name)
+    {
+        if (!_named.TryGetValue(name, out var text))
+        {
+            return null;
+        }
+
+        return double.TryParse(text.Replace(',', '.'), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value) && value > 0
+            ? value
+            : throw new UsageException($"--{name} {text}: tiene que ser un número mayor que cero.");
+    }
+
+    /// <summary>One of <paramref name="allowed"/>, lowercased; null if not given.</summary>
+    public string? Choice(string name, params string[] allowed)
+    {
+        if (!_named.TryGetValue(name, out var text))
+        {
+            return null;
+        }
+
+        var value = text.ToLowerInvariant();
+        return allowed.Contains(value)
+            ? value
+            : throw new UsageException($"--{name} {text}: tiene que ser {string.Join(" o ", allowed)}.");
+    }
+
     /// <summary>The recordings in <see cref="Folder"/>, oldest first (their names start with the UTC instant).</summary>
     public IReadOnlyList<string> Recordings()
     {
@@ -103,6 +148,24 @@ public sealed class Options
 
         return [.. Directory.GetFiles(Folder, "*.vseq").Order(StringComparer.Ordinal)];
     }
+
+    /// <summary>The model file <see cref="Argument"/> names: a path, or a name in the models folder, next to the recordings' one.</summary>
+    public string Model()
+    {
+        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".vigiahud", "modelos");
+        if (Argument is null)
+        {
+            throw new UsageException($"Di qué modelo: el fichero .onnx o su nombre en {folder}.");
+        }
+
+        var named = Path.Combine(folder, Argument + ".onnx");
+        return File.Exists(Argument) ? Path.GetFullPath(Argument)
+            : File.Exists(named) ? named
+            : throw new UsageException($"No encuentro el modelo «{Argument}» en {folder}.");
+    }
+
+    /// <summary>The quarter turn asked for the photos; null if not given.</summary>
+    public int? Turn() => Choice("girar", "0", "90", "180", "270") is { } turn ? int.Parse(turn, CultureInfo.InvariantCulture) : null;
 
     /// <summary>The one recording <see cref="Argument"/> names: a path, or a piece of a file name in the folder.</summary>
     public string Recording()

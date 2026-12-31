@@ -439,3 +439,292 @@ Formato: contexto → decisión → alternativas descartadas.
   dentro de la cabecera de la grabación (descartado: habría que reescribir un fichero de 1 GB para corregir una
   etiqueta, y la huella cambiaría); una herramienta de etiquetado de escritorio o un paquete de HTML (descartado: una
   página con 60 líneas de JavaScript basta).
+
+## 026 — El detector de movimiento: restar, descontar la luz, umbral, área y fotos seguidas
+- Contexto: paso 3.1 de la fase 3. `PLAN.md` pide "diferencia entre frames (escala de grises, reducción, umbral, área
+  mínima)". Lo explicado al autor antes de empezar (2026-11-04): restar a la foto anterior o a un fondo, el grano, la
+  luz que cambia toda la imagen y el tiempo entre fotos. Las grabaciones del lote 1 enseñaron dos cosas más: encender
+  la luz del techo cambia del 25 al 47 % de la imagen y la exposición de la cámara deja fotos sueltas casi negras o
+  casi blancas (`luz-techo`), y con poca luz el brillo medio es 20 de 255 (`persona-poca-luz`).
+- Decisión: `MotionDetector` en Core, el mismo para el móvil y para el juez del PC, sin paquetes. Por cada foto gris
+  (160×120): la encoge otra vez (`ReduceFactor`, 2: 80×60); la compara con la anterior o, como opción, con un fondo que
+  aprende despacio (`MotionReference`, `BackgroundRate`); le quita el cambio general de brillo, que es la **mediana**
+  de las diferencias (una persona que tapa parte de la imagen no la arrastra, como haría la media); cuenta los píxeles
+  vigilados que cambian más que `Threshold`; si la parte cambiada pasa `LightChangeArea` es la luz y se ignora (y el
+  fondo se aprende de nuevo); si pasa `MinArea` durante `Consecutive` fotos seguidas, hay movimiento. Las zonas
+  ignoradas son una rejilla (`MotionMask`) que vale para cualquier tamaño de foto; si hay máscaras o no, se decide con
+  los números del juez. Los valores por defecto (umbral 20, área 1 %, luz 60 %, 2 fotos seguidas) son solo el punto de
+  partida: los elige el autor en el paso 3.3 con las tablas de `barrer`.
+- Alternativas: la media en vez de la mediana para el brillo (descartada: una persona oscura que entra la desplaza);
+  normalizar cada foto por su brillo medio (descartada por ahora: la exposición cambia más en unas zonas que en
+  otras y la mediana ya cubre el caso parejo; se valorará si `barrer` lo pide); un umbral proporcional al brillo para
+  la poca luz (se probará en el paso 3.3 si las grabaciones oscuras lo piden); detectores de bordes o de flujo
+  óptico (descartados: más cálculo en un móvil viejo para un problema que la fase 4 resolverá con un modelo).
+
+## 027 — El juez: avisos con cooldown, tramos con margen y falsas alarmas
+- Contexto: paso 3.2 de la fase 3. `PLAN.md` pide una tabla de falsas alarmas y detecciones perdidas. Hay que decidir
+  qué es un aviso, cuándo un tramo con persona está "detectado" y cuándo un aviso es "falso", de forma que el número
+  diga lo que el dueño viviría.
+- Decisión: `MotionJudge` en Core pasa cada grabación por `MotionDetector` como lo haría el móvil (una foto cada
+  `FrameStep`, y el detector empieza de nuevo tras un hueco de la cámara):
+  - **Aviso**: el primer movimiento tras `Cooldown` sin aviso. Un aviso por visita.
+  - **Tramo detectado**: hay movimiento desde `Lead` antes de él hasta `Trail` (2 s) después de su último segundo,
+    salga o no el aviso por el cooldown: el cooldown es para no saturar al dueño, no para ver. El adelanto de un tramo
+    no se mete en el margen del anterior, para que dos visitas seguidas no compartan el mismo movimiento.
+  - **Falsa alarma**: un aviso fuera de todos esos márgenes. Un movimiento falso dentro del cooldown de un aviso no
+    cuenta: el dueño no lo habría recibido.
+  - `juzgar` en la consola saca la tabla por grabación y el total, con las falsas alarmas por hora; las grabaciones
+    sin etiquetar se listan aparte y no cuentan.
+  - Valores provisionales del autor para la primera tabla (2026-11-07): **cooldown 2 min** y **adelanto 5 s** (la
+    sombra de quien va a entrar se vio 2-4 s antes en todas las escenas). Los definitivos, en el paso 3.3.
+- Alternativas: contar cada foto con movimiento (descartado: una persona que cruza daría diez "detecciones" y el número
+  no diría nada al dueño); que el cooldown cuente como perdida la segunda visita (descartado: mediría el cooldown, no
+  el detector); sin margen de adelanto (descartado: contaría como falsa alarma la sombra de quien sí entra).
+
+## 028 — Una sola fase para detectar personas: el movimiento despierta y un modelo decide
+- Contexto: el plan ajustaba primero el movimiento (fase 3, con umbrales, máscaras y un lote grabado en la segunda
+  residencia) y añadía después un modelo de personas (fase 4). El autor vio el fallo: un detector ajustado en una
+  habitación puede no valer al cambiar el móvil de habitación o de casa. Lo que depende del sitio es el movimiento
+  (tamaño de la persona en la imagen, cortinas, ventanas, sombras) y más aún las máscaras; un modelo entrenado con
+  imágenes de muchos lugares depende mucho menos.
+- Decisión (del autor, 2026-12-27): las fases 3 y 4 se unen en una, "Detectar personas"; la 5 conserva su número.
+  - El movimiento solo despierta al modelo, con valores fijos y sensibles, iguales en todas partes. Se mantiene por el
+    consumo y porque algo quieto que el modelo confunda con una persona normalmente no llegaría a preguntarse.
+  - Sin ajustes por habitación ni editor de máscaras. `MotionMask` se queda en Core sin usar hasta tener los números
+    del modelo; si no hace falta, se borra.
+  - El juez usa grabaciones de sitios variados y se comprueba con las que no sirvieron para elegir los valores.
+  - Al colocar el móvil, una comprobación por Telegram dice si desde ese sitio se ve a quien cruza. No ajusta nada.
+  - Sustituye en parte a la 024 (pasos 3 a 6 y el lote del juez solo en la segunda residencia) y al paso 3.3 de la 026.
+- Medido antes de decidir, con las 8 grabaciones del lote 1 (8 min, un solo sitio): con umbral 10 en vez de 20 el
+  movimiento ve 7 de 7 apariciones con poca luz (antes ninguna) y las falsas alarmas pasan de 3 a 4. Es la misma
+  grabación con la que se probó, así que solo dice que el camino es razonable.
+- Por ver: qué modelo, si reconoce a alguien en fotos tan oscuras y cuánto tarda y gasta en el OPPO. Si es muy rápido, se
+  compara con y sin movimiento y se queda lo más simple. A oscuras del todo no verá nada.
+- Alternativas: afinar el movimiento a fondo antes del modelo (descartado: lo ata a la habitación donde se ajusta);
+  recalibrar en cada sitio (descartado: exige pruebas en cada cambio); solo el modelo, sin movimiento (se decidirá con
+  la medida en el OPPO).
+
+## 029 — Probar modelos de personas en el PC con ONNX Runtime
+- Contexto: DECISIONS 028 deja la decisión a un modelo ya entrenado. Hay que elegirlo con las grabaciones, antes de tocar
+  el móvil. Licencias, tamaños y mantenimiento comprobados en la fuente el 2026-12-27.
+- Decisión (del autor, 2026-12-27): añadir a la consola, y solo a ella, `Microsoft.ML.OnnxRuntime` 1.32.0 (MIT, de
+  Microsoft, mantenido, sin clave ni red) y probar D-FINE-N y YOLOX (Nano y Tiny), los tres con licencia Apache 2.0. El
+  mismo motor vale en Android; allí sumaría unos 14 MB de descarga (36 MB instalado).
+- Cómo: `personas <modelo>` pasa el modelo por todas las fotos etiquetadas, sin movimiento delante. Los modelos viven en
+  `%USERPROFILE%\.vigiahud\modelos\`, fuera del repo. Los JPEG se leen con GDI+, que ya está en Windows, para no añadir
+  un paquete de imágenes; el comando solo funciona en Windows.
+- Resultado (8 grabaciones, 480 fotos, un solo sitio; seguro al 50 %):
+
+  | Modelo | Visitas con luz | Fotos con alguien, con luz | Visitas con poca luz | Fotos vacías con falsa persona | ms en el PC |
+  |---|---|---|---|---|---|
+  | YOLOX-Nano (3,7 MB) | 6 de 6 | 37 de 44 | 0 de 7 | 0 de 426 | 25 |
+  | YOLOX-Tiny (20 MB) | 6 de 6 | 37 de 44 | 1 de 7 | 0 de 426 | 62 |
+  | D-FINE-N (15 MB) | 5 de 6 | 22 de 44 | 0 de 7 | 0 de 426 | 87 |
+
+  - La cortina y la luz del techo, que hacían saltar al movimiento, no engañan a ninguno.
+  - La foto tiene que estar derecha: sin girarla, YOLOX-Nano baja de 37 a 13 fotos de 44. En el móvil hará falta
+    `GravityReader` (DECISIONS 022).
+  - Aclarar las fotos oscuras apenas ayuda (de 0 a 1 de 10 con YOLOX-Nano): con poca luz hace falta más luz.
+  - D-FINE-N se comprobó con una foto pública conocida: está bien conectado, pero en estas fotos duda más.
+  - La versión reducida de D-FINE-N (4,5 MB) no gana nada y en el PC tarda diez veces más.
+- Elección (del autor, 2026-12-27): **YOLOX-Nano**. Ve lo mismo que Tiny con luz, ocupa cinco veces menos y es el más
+  rápido; ninguno sirve con poca luz.
+- Alternativas: YOLO de Ultralytics (AGPL: obligaría a cambiar la licencia MIT del proyecto); DEIMv2 (prohíbe el uso
+  comercial); EfficientDet-Lite0 (otro motor y licencia del modelo sin aclarar); NanoDet-Plus (parado desde 2024).
+
+## 030 — Una cámara muda se cuenta y se recupera, y nada tumba la vigilancia al arrancar
+- Contexto: la revisión del 2026-12-27 encontró cuatro formas de quedarse sin vigilar sin que nadie lo supiera: el bot no
+  miraba la cámara; esta solo se reabría si Android avisaba de su pérdida; un fallo al arrancar el bot paraba la
+  vigilancia antes de programar el vigilante; y sin permiso de cámara Android cerraba la app cada 10 min.
+- Decisión del autor (2026-12-27): aviso por Telegram a los **5 min sin fotos**.
+- Cómo:
+  - `CameraWatch` (Core) mira cuándo llegó la última foto, no lo que la cámara dice de sí misma: vale para cualquier causa.
+    Avisa una vez al perderse y otra al volver, con lo que duró. El latido y `/estado` dejan de decir "Vigilando" tras
+    1 min sin fotos; con la cámara bien añaden "La cámara da fotos.".
+  - `CameraCapturer`: abierta o abriéndose y 30 s sin una foto es un atasco; se cierra y se reabre como cualquier
+    pérdida. Cada apertura lleva un número, para que una abandonada que conteste tarde no toque a la nueva. Si no
+    aparece la cámara trasera, se reintenta.
+  - `WatchService`: lo primero es programar el vigilante y lo segundo la notificación; después, lo que puede fallar. Un
+    fallo del bot se apunta y el vigilante (cada 10 min) lo vuelve a arrancar.
+  - Sin permiso de cámara no se pide el servicio a Android (`WatchService.RequestStart`): desde Android 14 ni siquiera
+    podría ponerse en primer plano. Queda en el registro y el vigilante sigue probando.
+- Límites: sin permiso de cámara tampoco hay bot, así que el dueño solo lo nota porque falta el latido. Y si cerrar una
+  cámara atascada bloquea su hilo, no se reabre; el aviso sale igual.
+- Alternativas: avisar antes de 5 min (descartado: una reapertura o abrir la app de cámara un momento daría avisos);
+  reiniciar la app entera ante un atasco (se deja para si reabrir no basta); arrancar el bot sin cámara cuando falta el
+  permiso (posible en Android 10, no en 14; el permiso solo se pierde si alguien lo quita a mano).
+
+## 031 — Una respuesta se intenta tres veces, y el detector de personas vive en Core sin el motor
+- Contexto: un `/foto` que no lograba enviarse se repetía sin fin y bloqueaba los comandos de detrás (revisión del
+  2026-12-27). Aparte, YOLOX-Nano ya está elegido (029) y su código de prueba en la consola tenía que pasar a Core.
+- Decisión, respuestas: cada mensaje se intenta **3 veces**; después se salta, queda en el registro y el dueño recibe "No
+  he podido contestar a tu /foto de hoy a las 13:00: lo he intentado 3 veces. Pídemelo otra vez.". Cada intento exige que
+  Telegram acabe de contestar al sondeo, así que un corte largo de red no los gasta. Completa la 018.
+- Decisión, detector:
+  - `YoloxPersonDetector` (Core) prepara la foto y lee la respuesta. El motor queda detrás de `INeuralNetwork`: Core sigue
+    sin paquetes, los tests usan una red falsa y `OnnxNetwork` (consola) es el único que conoce ONNX Runtime. En el paso 5
+    la app tendrá el suyo.
+  - Solo YOLOX: D-FINE-N sale de la consola, porque perdió en la 029. Está en el historial de git (`02a69b2`).
+  - Una respuesta que no es un número, o de otro tamaño, es un fallo y no "no hay nadie".
+- Alternativas: ONNX Runtime en Core (descartado: arrastraría el motor a los tests y al CI sin ganar nada; si la app y la
+  consola acaban con el mismo adaptador, se revisa); reintentar la foto en segundo plano mientras se atienden otros
+  comandos (más piezas para un caso raro).
+
+## 032 — ONNX Runtime 1.28.0 en la app, sin telemetría, y el modelo a un hilo
+- Contexto: el paso 5 mide YOLOX-Nano en el OPPO, y para eso la app necesita el motor (autorizado por el autor el
+  2026-12-28). La 029 eligió la 1.32.0 creyendo que no usaba la red. Al abrir el paquete se vio que **desde la 1.29** la
+  versión para Android trae telemetría encendida de fábrica: un componente que arranca con la app y manda eventos de uso
+  y un identificador del móvil a `mobile.events.data.microsoft.com`.
+- Decisión:
+  - La app y la consola usan **exactamente la 1.28.0** (`[1.28.0]`), la última sin ese código: ni componente, ni permisos
+    de red, ni la dirección dentro de la biblioteca. Pesa además 8 MB menos que la 1.32 (28,6 frente a 36,3 MB). En el PC
+    da las mismas 480 puntuaciones. No se sube de versión sin volver a mirar esto. Sustituye en parte a la 029.
+  - En Windows el motor solo usa el sistema de eventos del propio Windows; se apaga también al cargarlo.
+  - `OnnxNetwork` es un solo fichero (`src/Onnx`) compilado en la consola y en la app: el mismo código en el PC y en el
+    móvil sin crear un proyecto para una clase. Sustituye al "la app tendrá el suyo" de la 031.
+  - **Un hilo**: dos contestan antes y gastan lo mismo; cuatro gastan más.
+  - `PersonScan` (Core) mira una foto cada vez fuera del hilo de la cámara, salta las que lleguen mientras tanto y deja
+    una línea `people:` por minuto. Sin el fichero del modelo en el móvil, o si falla, la vigilancia sigue igual.
+- Medido en el OPPO (`verificacion/2026-12-28-fase3-paso5-modelo-en-el-movil.md`): 0,29 s por foto y 34-35 % de un núcleo
+  mirando una foto cada 2 s, frente a 17-19 % sin modelo. Desenchufado y con la
+  pantalla apagada, 0,38 s, 38 % y **7,6 % de batería por hora**. Pasa de los dos límites de la 024 (25 % y 5,8 %/h).
+- Alternativas: la 1.32.0 con la telemetría apagada (`ORT_DISABLE_TELEMETRY` y quitar el componente: depende de que nadie
+  cambie el nombre de un ajuste); compilar ONNX Runtime sin ella (horas de compilación y mantenerlo); XNNPACK, su motor
+  para móviles (15 % más rápido, sin ahorro claro de CPU y con una pieza más).
+
+## 033 — El movimiento elige qué fotos mira el modelo, con una de repaso cada minuto
+- Contexto: mirando una foto cada 2 s el OPPO gasta un 7,6 % de batería por hora y la app un 38 % de un núcleo (032), por
+  encima de los límites de la 024. La 028 dejaba esta decisión para cuando hubiera medidas.
+- Decisión (del autor, 2026-12-28): el modelo solo mira las fotos en las que algo se mueve y **una cada minuto** aunque
+  nada se mueva: si el movimiento no salta con alguien, el retraso es de un minuto como mucho.
+- Valores del movimiento, iguales en todas partes: **umbral 10, área 0,5 % y una sola foto**. Un cambio de luz también
+  despierta: quien entra puede encenderla. Probados con las 8 grabaciones a una foto cada 2 s, empezando en la primera y en
+  la segunda:
+
+  | Umbral (área 0,5 %) | Fotos con alguien vistas, con luz | Visitas que despiertan, con poca luz | Fotos sin nadie miradas |
+  |---|---|---|---|
+  | Sin movimiento delante | 37 de 44 | 10 de 10 | 100 % |
+  | 6 | 37 de 44 | 10 de 10 | 38 % |
+  | **10** | 37 de 44 | 10 de 10 | 35 % |
+  | 15 | 37 de 44 | 7 de 10 | 32 % |
+  | 20 | 34 de 44 | 6 de 10 | 29 % |
+
+  El 35 % viene de grabaciones con cortina, luz y gente entrando; en la vacía es el 3 %, solo el repaso. Son las mismas
+  grabaciones con las que se eligió, de un solo sitio: el paso 8 lo comprueba con otras.
+- Cómo: `LookGate` (Core) es el mismo en la consola y en el móvil. `PersonScan` lo consulta fuera del hilo de la cámara, y la
+  foto en color solo se prepara si se va a mirar.
+- Medido en el OPPO: la app baja del 33-35 % al 18-21 % de un núcleo. Batería, en su sitio: **6,4 %/h** de media, unos 5,3 con
+  la habitación tranquila y unos 8 con gente dentro. La media pasa del límite de 5,8 de la 024, y **el autor la da por buena**
+  (2026-12-28): la casa estará casi siempre vacía y el móvil enchufado; solo cuenta en un corte de luz. El margen de los avisos
+  de batería se queda en 5,3 %/h, que es lo medido con la habitación tranquila.
+  **Corrección (2026-12-29):** una noche entera quieta gastó **7,2 %/h**, unas 14 h desde el 100 %; los 5,3 salían de tramos cortos
+  y no se confirman. El margen de los avisos pasa a **7 %/h** (decisión del autor, 2026-12-29).
+- Alternativas: mirar una foto cada 4-5 s sin movimiento (descartado: gasta siempre y puede perder a quien cruza rápido);
+  seguir cada 2 s (descartado: unas 13 h sin luz); seguir mirando 4 o 10 s después del último movimiento (descartado: no
+  añadió ninguna foto con alguien y sube las fotos sin nadie miradas del 35 al 45-56 %).
+
+## 034 — Un aviso por visita
+- Contexto: el juez usa un cooldown provisional de 2 min (027). Con esa regla, alguien que se quedara 11 minutos a la vista
+  daría 5 o 6 avisos.
+- Decisión (del autor, 2026-12-28): **un aviso por visita**. Se avisa al ver a alguien y se calla mientras se le siga viendo;
+  la visita acaba tras **5 min sin ver a nadie**.
+- Cómo: `SightingKeeper` cuenta los 5 min desde la última vez que se vio a alguien, no desde el aviso. Quien se queda quieto
+  solo se mira una vez por minuto (033), así que aguanta unas cuantas fotos en las que el modelo no lo reconozca.
+- Límite: si uno se va y otro entra antes de 5 min, del segundo no se avisa.
+- El aviso irá por la cola del bot (`Outbox`), que ahora admite fotos: sin red espera y sale luego con su hora.
+- Alternativas: un recordatorio cada 15 min mientras siga alguien; un aviso cada 2 min (descartadas por el autor).
+
+## 035 — /armar y /desarmar se adelantan a la fase 3, y el bot siempre dice cómo está
+- Contexto: con el aviso del paso 6 el móvil escribiría también cuando el dueño está en casa. Callarlo estaba en la fase 5.
+- Decisión (del autor, 2026-12-28): `/armar` y `/desarmar` entran con el aviso. Desarmado sigue vigilando y guardando las
+  fotos en el móvil, pero no escribe.
+- Decisiones técnicas:
+  - Se guarda en las preferencias de la app: sobrevive a reinicios y actualizaciones. **De fábrica, armado**: si se perdiera
+    el ajuste, mejor un aviso de más que un silencio.
+  - `/estado` y el mensaje de cada mañana llevan siempre una línea que lo dice. La misma línea avisa si el móvil no sabe
+    reconocer personas (sin modelo, o fallando): una casa tranquila y un vigilante que no puede avisar parecen lo mismo.
+  - `/armar` no avisa de la visita en marcha, que suele ser el propio dueño saliendo: empieza tras 5 min sin ver a nadie, y
+    la respuesta lo dice.
+  - El aviso lleva la foto que miró el modelo (320×240), puesta derecha: es la que tiene a la persona. Para más detalle, `/foto`.
+- Límite: si se arma a distancia con alguien ya a la vista, de esa visita no se avisa.
+- Alternativas: dejarlo para la fase 5 (descartado: en casa molesta y se acabaría silenciando el chat); hacer además una foto
+  grande en cada aviso (se decide al ver los primeros).
+
+## 036 — /probar: un minuto para saber si el sitio vale
+- Contexto: la 028 pide que, al colocar el móvil, una prueba por Telegram diga si desde ahí se ve a quien cruza, sin ajustar
+  nada.
+- Cómo: `/probar` pide cruzar por delante y, pasado **un minuto**, contesta con la foto en la que el modelo ha estado más
+  seguro y uno de tres resultados: te he visto (con una sola foto avisa de que hay poco margen y pide repetir),
+  algo se ha movido pero no he reconocido a nadie, o no se ha movido nada. Los dos últimos dicen qué mirar.
+  - Las fotos pasan por el mismo camino que los avisos, movimiento y modelo: mirar todas daría por bueno un sitio donde el
+    movimiento no salta.
+  - Quien aparece durante la prueba no genera aviso, y vale igual armado o desarmado. Pedirla otra vez empieza de nuevo.
+  - La respuesta habla de "esta luz": de noche el modelo no reconoce a nadie, y una prueba de día no lo dice.
+- Cambio tras la primera prueba en el OPPO (aprobado por el autor, 2026-12-28): decía "en 1 de las 8 fotos que he mirado", que
+  parece un fallo en 7 cuando en muchas ya no hay nadie delante, y daba la misma seguridad con una foto que con seis.
+- Límite: si durante ese minuto entra otra persona, no hay aviso.
+- Alternativas: contestar en cuanto vea a alguien (descartado: no diría en cuántas fotos, que distingue un sitio bueno de uno
+  por los pelos); `/foto` a secas (descartado: enseña la habitación, no si el móvil reconocería a alguien).
+
+## 037 — El juez de la fase: pocas grabaciones de otros sitios y varios días armado
+- Contexto: faltaban por grabar `persona-lejos`, `persona-noche`, `sol` y `casa-vacia`, pedidas en la 024 para ajustar el
+  movimiento a la habitación. Desde la 028 decide el modelo. El autor preguntó si seguían haciendo falta.
+- Decisión (del autor, 2026-12-28):
+  - Las cuatro salen del plan y el lote 1 se da por completo. De noche ya se sabe que no ve (0 de 7 visitas con poca luz);
+    las sombras solo despiertan al modelo, y ni la cortina ni la luz del techo lo engañaron; una noche vacía son fotos negras.
+  - El juez tiene dos partes: **2 o 3 grabaciones de 2-3 min en otros sitios**, con gente cerca, lejos y quieta y un trozo sin
+    nadie (`secuencias.md`), y **el móvil armado varios días en la casa vacía**, contando los avisos falsos.
+- Criterio (del autor, 2026-12-29, antes de ver los resultados): **7 días armado** en la casa vacía con **1 aviso falso como
+  mucho**; en las grabaciones de otros sitios, **todas** las visitas cerca de la cámara y **2 de cada 3** por el fondo o
+  sentado. La semana comprueba además que aguanta sin que nadie lo toque.
+- Límites: los días armado cuentan falsas alarmas, no a quién se le escapa; eso solo lo miden las grabaciones, que son pocas
+  y darán una idea, no un porcentaje fino. El sol no se ha probado por separado. La noche queda para la fase 5.
+- Alternativas: grabar las cuatro (descartado: horas de grabación y etiquetado para preguntas ya contestadas o que los días
+  armado contestan mejor).
+
+## 038 — Las órdenes que llegan tarde: /armar se cumple, /desarmar no
+- Contexto: al volver la red, el bot obedecía lo que se le hubiera pedido horas antes (revisión del 2026-12-27). Con
+  `/desarmar` eso puede dejar la casa sin avisos sin que el dueño cuente con ello. La noche del 28 el móvil estuvo sin red dos
+  veces, de 3 h 28 min y 2 h 9 min.
+- Decisión (técnica, contada al autor el 2026-12-29): si una orden llega con **más de 10 min** de retraso:
+  - `/desarmar`, `/probar` y `/grabar` no se cumplen. El bot lo dice: "Tu /desarmar de hoy a las 18:00 me ha llegado tarde y no
+    lo he hecho: sigo armado. Si aún lo quieres, pídemelo otra vez."
+  - `/armar` se cumple siempre: mejor un aviso de más que un silencio (035).
+  - Lo que no cambia nada (`/foto`, `/estado`, `/ayuda`, `/grabar parar`) se contesta por tarde que sea.
+  - Si la orden ya se había cumplido y lo que llega tarde es la respuesta, se confirma.
+- Diez minutos, porque el bot puede tardar hasta cinco en volver a probar tras un corte corto.
+- Límite: compara la hora de Telegram con la del móvil. Con el reloj del móvil muy adelantado rechazaría órdenes recientes,
+  pero lo diría.
+- Alternativas: cumplir la última orden aunque sea vieja (descartado: desarma sin que nadie lo espere); no cumplir ninguna
+  (descartado: un `/armar` perdido deja la casa sin avisos).
+
+## 039 — El juez de la fase usa /probar en vez de grabaciones de otros sitios
+- Contexto: la 037 pedía 2 o 3 grabaciones de otros sitios para saber a quién se le escapa. El autor preguntó para qué hacían
+  falta. `/probar` contesta lo mismo, en el móvil de verdad y en el sitio donde se queda, sin grabar ni etiquetar.
+- Decisión (del autor, 2026-12-29), con el móvil en su sitio y con luz:
+  - **3 `/probar` cruzando cerca**: tiene que verle en los 3.
+  - **3 `/probar` por el fondo o sentándose**: tiene que verle al menos en 2.
+  - Después, **7 días armado**, con 1 aviso falso como mucho.
+  - Los resultados salen del registro (`check: looked=… seen=… moved=…`). Sustituye en parte a la 037.
+- Cambio (del autor, 2026-12-29): todo se hace **en su casa, con vida normal**, sin esperar a la segunda residencia ni a que esté
+  vacía. La app no depende del sitio, y cada aviso trae su foto: si no sale nadie, es falso.
+  - Armado o desarmado: desarmado también guarda la foto de cada visita. El móvil guarda las 200 últimas y el 29 hizo
+    cuatro en media hora: se traen al PC cada día durante la
+    prueba para no perder ninguna.
+  - Límite: mientras ve a alguien no hay más avisos, así que ahí no se notaría uno falso. Cuentan los ratos sin nadie delante.
+  - Al llevarlo a la segunda residencia, un `/probar` dice si el sitio vale.
+- Se pierde: un `/probar` no se puede repetir con otro modelo u otros valores. Si uno sale mal, se graba esa escena para ver por
+  qué falla.
+- Límite: seis pruebas en un sitio y con una luz dicen si ese sitio vale, no cómo iría en cualquier otro. Para eso está
+  `/probar` cada vez que se coloca el móvil.
+
+## 040 — El primer latido diario cuenta desde que el bot empieza a esperarlo
+- Contexto: el 2026-12-31, tras casi dos días en marcha, `/estado` decía "Último latido diario: todavía ninguno". Sin un
+  latido anterior, el bot esperaba a las próximas 09:00, pero al llegar esa hora volvía a calcular y lo dejaba para el día
+  siguiente, siempre. Le pasa a cualquier instalación nueva o que pierda sus datos, como la del 2026-12-28.
+- Decisión (técnica): la primera vez que arranca, el bot apunta desde cuándo espera (`HeartbeatsSince`), y ese instante hace de
+  latido anterior hasta que sale el primero. Una instalación nueva sigue sin deber nada de antes. Se guarda en el móvil: si
+  se reinicia y se pasa la hora, el primero sale con retraso y lo dice.
+- `/estado` sigue diciendo "todavía ninguno" hasta que salga uno de verdad.
+- Alternativas: apuntar un latido falso al instalar (descartado: `/estado` mentiría); mandar uno nada más instalar
+  (descartado: no hace falta y no llegaría a su hora); guardarlo solo en memoria (descartado: un reinicio perdería el de ese día).

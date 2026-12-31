@@ -9,13 +9,20 @@ namespace VigiaHud.Core.Telegram;
 /// or what Telegram asks (<c>retry_after</c>); a rejected token waits the maximum, since only a person can fix it.
 /// Each outage leaves two lines in the log, when it starts and when it ends with its length, and is reported to the
 /// caller once the bot is back, so the owner hears about it. A message is acknowledged only after it was handled:
-/// if answering it fails for lack of network, it comes again once Telegram is back.
+/// if answering it fails for lack of network, it comes again once Telegram is back, up to <see cref="MaxAttempts"/>
+/// times: an answer that never gets through must not hold back the commands behind it (DECISIONS 031).
 /// </summary>
 public sealed class TelegramPoller
 {
     public static readonly TimeSpan DefaultPollWait = TimeSpan.FromSeconds(50);
     public static readonly TimeSpan FirstRetry = TimeSpan.FromSeconds(2);
     public static readonly TimeSpan MaxRetry = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// How many times a message is tried. Each one needs a poll that worked just before, so a long outage does not use
+    /// them up: only Telegram answering polls and not taking the answer does.
+    /// </summary>
+    public const int MaxAttempts = 3;
 
     private readonly ITelegramClient _client;
     private readonly TimeProvider _clock;
@@ -27,6 +34,7 @@ public sealed class TelegramPoller
     private TimeSpan _nextRetry = FirstRetry;
     private DateTimeOffset? _outageStart;
     private int _failedAttempts;
+    private (long UpdateId, int Attempts) _failing;
     private string _lastReason = string.Empty;
     private CancellationTokenSource? _nap;
 
@@ -71,13 +79,16 @@ public sealed class TelegramPoller
     /// <see cref="TelegramApiException"/>) from it means "try again later"; any other exception skips the message.</param>
     /// <param name="reconnected">Told about each outage once Telegram answers again; if telling fails for lack of
     /// network, it is told again after the next outage ends.</param>
+    /// <param name="gaveUp">Told once about a message that failed <see cref="MaxAttempts"/> times and will not come again.</param>
     public async Task RunAsync(
         Func<IncomingMessage, CancellationToken, Task> handle,
         Func<Outage, CancellationToken, Task> reconnected,
+        Func<IncomingMessage, CancellationToken, Task> gaveUp,
         CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(handle);
         ArgumentNullException.ThrowIfNull(reconnected);
+        ArgumentNullException.ThrowIfNull(gaveUp);
 
         while (!cancellationToken.IsCancellationRequested)
         {
@@ -86,7 +97,7 @@ public sealed class TelegramPoller
                 var batch = await _client.GetUpdatesAsync(Offset, _pollWait, cancellationToken).ConfigureAwait(false);
                 EndOutage();
                 await ReportOutagesAsync(reconnected, cancellationToken).ConfigureAwait(false);
-                await HandleAllAsync(batch, handle, cancellationToken).ConfigureAwait(false);
+                await HandleAllAsync(batch, handle, gaveUp, cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -126,7 +137,11 @@ public sealed class TelegramPoller
     }
 
     /// <summary>Handles the messages one by one, moving the offset past each one only when it is done.</summary>
-    private async Task HandleAllAsync(UpdateBatch batch, Func<IncomingMessage, CancellationToken, Task> handle, CancellationToken cancellationToken)
+    private async Task HandleAllAsync(
+        UpdateBatch batch,
+        Func<IncomingMessage, CancellationToken, Task> handle,
+        Func<IncomingMessage, CancellationToken, Task> gaveUp,
+        CancellationToken cancellationToken)
     {
         foreach (var message in batch.Messages)
         {
@@ -134,10 +149,22 @@ public sealed class TelegramPoller
             {
                 await handle(message, cancellationToken).ConfigureAwait(false);
             }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
             catch (Exception error) when (IsTransient(error) || error is OperationCanceledException)
             {
-                // Not acknowledged: Telegram will send it again once the bot can answer.
-                throw;
+                if (CountAttempt(message.UpdateId) < MaxAttempts)
+                {
+                    // Not acknowledged: Telegram will send it again once the bot can answer.
+                    throw;
+                }
+
+                _log.Write(LogKind.Error, $"telegram: update {message.UpdateId} given up after {MaxAttempts} attempts: {error.GetType().Name}: {error.Message}");
+                // Past it before telling anyone, so that a fault in the telling cannot bring it back.
+                Offset = message.UpdateId + 1;
+                await gaveUp(message, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception error)
             {
@@ -152,6 +179,13 @@ public sealed class TelegramPoller
         {
             Offset = next;
         }
+    }
+
+    /// <summary>Messages come in order, so only the first one not acknowledged can be failing.</summary>
+    private int CountAttempt(long updateId)
+    {
+        _failing = (updateId, _failing.UpdateId == updateId ? _failing.Attempts + 1 : 1);
+        return _failing.Attempts;
     }
 
     private async Task ReportOutagesAsync(Func<Outage, CancellationToken, Task> reconnected, CancellationToken cancellationToken)

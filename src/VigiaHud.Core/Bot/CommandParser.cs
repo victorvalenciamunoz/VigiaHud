@@ -14,6 +14,9 @@ public static class CommandParser
         ["/ayuda"] = BotCommand.Help,
         ["/start"] = BotCommand.Help,
         ["/grabar"] = BotCommand.Record,
+        ["/probar"] = BotCommand.Check,
+        ["/armar"] = BotCommand.Arm,
+        ["/desarmar"] = BotCommand.Disarm,
     };
 
     /// <summary>The command in <paramref name="text"/>; <see cref="BotCommand.Unknown"/> for any other text, null for no text.</summary>

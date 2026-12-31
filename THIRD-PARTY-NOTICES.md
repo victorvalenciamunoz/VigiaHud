@@ -7,6 +7,7 @@ VigíaHud incluye o usa el siguiente software y fuentes de terceros, cada uno co
 | Componente | Licencia | Origen |
 |---|---|---|
 | .NET MAUI | MIT | https://github.com/dotnet/maui |
+| ONNX Runtime 1.28.0 | MIT | https://github.com/microsoft/onnxruntime |
 | xUnit (solo tests) | Apache 2.0 | https://github.com/xunit/xunit |
 
 ## Fuentes tipográficas (incluidas en la app)

@@ -84,6 +84,15 @@ public sealed class FakeTelegramClient : ITelegramClient
         return this;
     }
 
+    private Action? _whileSending;
+
+    /// <summary>Runs once, in the middle of the next send.</summary>
+    public FakeTelegramClient WhileSending(Action action)
+    {
+        _whileSending = action;
+        return this;
+    }
+
     public Task SendMessageAsync(long chatId, string text, CancellationToken cancellationToken) => Send(chatId, text);
 
     public Task SendPhotoAsync(long chatId, byte[] jpeg, string? caption, CancellationToken cancellationToken) =>
@@ -91,6 +100,8 @@ public sealed class FakeTelegramClient : ITelegramClient
 
     private Task Send(long chatId, string text)
     {
+        var action = Interlocked.Exchange(ref _whileSending, null);
+        action?.Invoke();
         lock (_gate)
         {
             if (_sendFailures.Count > 0)

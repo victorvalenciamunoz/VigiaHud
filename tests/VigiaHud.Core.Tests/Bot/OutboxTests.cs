@@ -83,6 +83,21 @@ public class OutboxTests
     }
 
     [Fact]
+    public async Task A_photo_waits_its_turn_without_network_and_says_when_it_was_taken()
+    {
+        var outbox = NewOutbox();
+        outbox.Enqueue("uno");
+        outbox.Enqueue("Hay alguien.", [1, 2, 3]);
+        _telegram.FailsToSend(new TelegramUnavailableException("sendMessage: No such host is known."));
+        await outbox.FlushAsync(CancellationToken.None);
+        _clock.Advance(TimeSpan.FromMinutes(95));
+
+        Assert.Equal(2, await outbox.FlushAsync(CancellationToken.None));
+
+        Assert.Equal("[foto] (Con retraso: es de hoy a las 11:00.)\nHay alguien.", _telegram.Sent[1].Text);
+    }
+
+    [Fact]
     public async Task When_full_the_oldest_gives_way_with_a_line_in_the_log()
     {
         var outbox = NewOutbox(capacity: 2);
@@ -94,6 +109,20 @@ public class OutboxTests
 
         Assert.Equal(["dos", "tres"], _telegram.Sent.Select(s => s.Text));
         Assert.Contains(_log.Lines, l => l.Kind == LogKind.Error && l.Message.StartsWith("telegram: outbox full", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Filling_up_while_the_first_one_is_going_out_loses_only_that_one()
+    {
+        var outbox = NewOutbox(capacity: 2);
+        outbox.Enqueue("uno");
+        outbox.Enqueue("dos");
+        _telegram.WhileSending(() => outbox.Enqueue("tres"));
+
+        await outbox.FlushAsync(CancellationToken.None);
+
+        Assert.Equal(["uno", "dos", "tres"], _telegram.Sent.Select(s => s.Text));
+        Assert.Equal(0, outbox.Count);
     }
 
     private Outbox NewOutbox(int capacity = Outbox.DefaultCapacity) => new(_telegram, Owner, _clock, _log, Zone, capacity);

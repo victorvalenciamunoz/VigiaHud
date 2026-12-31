@@ -4,7 +4,7 @@ using VigiaHud.Core.Telegram;
 namespace VigiaHud.Core.Bot;
 
 /// <summary>
-/// The messages the bot sends on its own (heartbeat, outage and power notices), kept in order until they go out
+/// The messages the bot sends on its own (heartbeat, outage and power notices, photos of somebody seen), kept in order until they go out
 /// (DECISIONS 019). A message that leaves more than two minutes late says when it was written: in a power cut the
 /// router goes down too, and "se ha ido la luz" may only reach the owner when it comes back. Kept in memory only:
 /// if the phone dies before sending, the log still has what happened. Bounded, so a week offline cannot fill memory.
@@ -20,7 +20,7 @@ public sealed class Outbox
     private readonly IWatchLog _log;
     private readonly TimeZoneInfo _zone;
     private readonly int _capacity;
-    private readonly LinkedList<(DateTimeOffset WrittenAt, string Text)> _pending = new();
+    private readonly LinkedList<(DateTimeOffset WrittenAt, string Text, byte[]? Jpeg)> _pending = new();
     private readonly object _gate = new();
     private readonly SemaphoreSlim _sending = new(1, 1);
 
@@ -45,7 +45,8 @@ public sealed class Outbox
     }
 
     /// <summary>Queues a text written now. When full, the oldest one gives way, with a line in the log.</summary>
-    public void Enqueue(string text)
+    /// <param name="jpeg">A photo to send it with, as its caption.</param>
+    public void Enqueue(string text, byte[]? jpeg = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
         lock (_gate)
@@ -57,7 +58,7 @@ public sealed class Outbox
                 _log.Write(LogKind.Error, $"telegram: outbox full; dropped the message written at {dropped.WrittenAt:yyyy-MM-ddTHH:mm:ssZ}");
             }
 
-            _pending.AddLast((_clock.GetUtcNow(), text));
+            _pending.AddLast((_clock.GetUtcNow(), text, jpeg));
         }
     }
 
@@ -75,7 +76,7 @@ public sealed class Outbox
             var sent = 0;
             while (true)
             {
-                (DateTimeOffset WrittenAt, string Text) next;
+                LinkedListNode<(DateTimeOffset WrittenAt, string Text, byte[]? Jpeg)> node;
                 lock (_gate)
                 {
                     if (_pending.Count == 0)
@@ -83,12 +84,17 @@ public sealed class Outbox
                         return sent;
                     }
 
-                    next = _pending.First!.Value;
+                    node = _pending.First!;
                 }
+
+                var next = node.Value;
 
                 try
                 {
-                    await _client.SendMessageAsync(_chatId, Stamp(next.WrittenAt, next.Text), cancellationToken).ConfigureAwait(false);
+                    var text = Stamp(next.WrittenAt, next.Text);
+                    await (next.Jpeg is { } jpeg
+                        ? _client.SendPhotoAsync(_chatId, jpeg, text, cancellationToken)
+                        : _client.SendMessageAsync(_chatId, text, cancellationToken)).ConfigureAwait(false);
                     sent++;
                 }
                 catch (Exception error) when (IsRetriable(error))
@@ -102,7 +108,11 @@ public sealed class Outbox
 
                 lock (_gate)
                 {
-                    _pending.RemoveFirst();
+                    // Not "the first": if the queue filled up meanwhile, this one already gave way and the first is another.
+                    if (node.List is not null)
+                    {
+                        _pending.Remove(node);
+                    }
                 }
             }
         }

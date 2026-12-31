@@ -13,6 +13,7 @@ public static class SheetCommand
 
     public static int Run(Options options, TextWriter output)
     {
+        options.Allow(argument: true, "desde", "hasta", "cada");
         var path = options.Recording();
         var from = options.Time("desde") ?? TimeSpan.Zero;
         var to = options.Time("hasta") ?? TimeSpan.MaxValue;

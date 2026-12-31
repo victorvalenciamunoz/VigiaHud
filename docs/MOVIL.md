@@ -39,7 +39,8 @@ Pulsa **AJUSTES DE LA APP** (abre "Información de la aplicación" de VigíaHud)
 | Notificaciones | Ficha de la app > Notificaciones | Permitidas (la notificación permanente es lo que mantiene vivo el servicio) |
 | Cámara | Ficha de la app > Permisos | Permitida |
 
-Y en **Ajustes > Batería**: desactiva el ahorro de energía y cualquier "optimización inteligente" o "modo de
+Y en **Ajustes > Batería**: desactiva el Modo Ahorro de Batería **y su encendido automático al bajar de cierto nivel** (30 % de
+fábrica; por `adb` se ve en `settings get system power_save_open_level_switch`, pero no se deja cambiar), y cualquier "optimización inteligente" o "modo de
 reposo" que afecte a VigíaHud.
 
 ## 3. Candado en recientes
@@ -72,6 +73,34 @@ adb shell run-as com.vigiahud.app ls files/snapshots
 adb shell dumpsys activity services com.vigiahud.app
 adb shell dumpsys power | grep VigiaHud
 ```
+
+## 6. Instalar una versión nueva sin perder los datos
+
+En Debug, `dotnet build src/VigiaHud.App -t:Install` conserva los datos. **En Release, no: desinstala antes la app** y borra
+el registro, los secretos del bot, el modelo, los permisos y los ajustes de ColorOS (pasó el 2026-12-28). La vigilancia
+gasta menos en Release, así que para dejarla puesta:
+
+```
+dotnet build src/VigiaHud.App -c Release -p:RuntimeIdentifier=android-arm64 -p:AndroidIncludeDebugSymbols=true
+adb install -r src/VigiaHud.App/bin/Release/net10.0-android/android-arm64/com.vigiahud.app-Signed.apk
+```
+
+`AndroidIncludeDebugSymbols` deja leer el registro por `adb`; no se usa en un APK para publicar. El modelo de personas va
+aparte, en `files/models/yolox_nano.onnx` (desde PowerShell, o Git Bash cambia las rutas):
+
+```
+adb push yolox_nano.onnx /data/local/tmp/
+adb shell "chmod 644 /data/local/tmp/yolox_nano.onnx; run-as com.vigiahud.app mkdir -p files/models; run-as com.vigiahud.app cp /data/local/tmp/yolox_nano.onnx files/models/; rm /data/local/tmp/yolox_nano.onnx"
+```
+
+## 7. Medir sin cable
+
+Con el cable puesto el móvil se carga y no se puede medir la batería. Con el móvil conectado por USB y en la misma wifi que
+el PC, `adb tcpip 5555` y después `adb connect <ip del móvil>:5555`; ya se puede desenchufar. Dura hasta que el móvil se
+reinicie. Mientras está activo, cualquiera en esa wifi puede pedir conectarse: `adb usb` lo apaga al acabar.
+
+Antes de medir, mirar que el Modo Ahorro de Batería esté apagado (`adb shell settings get global low_power` da `0`). ColorOS
+lo enciende solo al 30 %, y con él puesto no deja poner el candado de la app.
 
 ## Plan B si el juez de 24 h falla
 

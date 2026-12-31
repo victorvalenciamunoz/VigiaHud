@@ -1,4 +1,5 @@
 using VigiaHud.Core.Logging;
+using VigiaHud.Core.People;
 using VigiaHud.Core.Recording;
 using VigiaHud.Core.Telegram;
 
@@ -16,6 +17,12 @@ public sealed class BotRunner
 
     /// <summary>Outages shorter than this are not reported to the owner, only logged and counted daily (DECISIONS 019).</summary>
     public static readonly TimeSpan MinOutageToNotify = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// An order older than this when it arrives may no longer be what the owner wants (DECISIONS 038). Above the longest
+    /// wait between polls, so that a short cut does not cost one.
+    /// </summary>
+    public static readonly TimeSpan LateAfter = TimeSpan.FromMinutes(10);
 
     /// <summary>
     /// The clock loop never sleeps longer than this and asks the wall clock again on waking: a timer may not count
@@ -36,9 +43,12 @@ public sealed class BotRunner
     private readonly DailyHeartbeatSchedule _schedule;
     private readonly List<Outage> _outages = [];
     private readonly PowerWatch _power = new();
+    private readonly CameraWatch _camera = new();
     private readonly Recorder? _recorder;
+    private readonly PlacementCheck? _check;
 
     /// <param name="recorder">Test recordings for <c>/grabar</c>; without one the bot says it cannot record.</param>
+    /// <param name="check">The check for <c>/probar</c>, fed by the watch; without one the bot says it cannot.</param>
     public BotRunner(
         ITelegramClient client,
         long ownerChatId,
@@ -48,7 +58,8 @@ public sealed class BotRunner
         IWatchLog log,
         TimeOnly? heartbeatAt = null,
         TimeSpan? pollWait = null,
-        Recorder? recorder = null)
+        Recorder? recorder = null,
+        PlacementCheck? check = null)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(environment);
@@ -62,31 +73,67 @@ public sealed class BotRunner
         _clock = clock;
         _log = log;
         _recorder = recorder;
+        _check = check;
         _brain = new BotBrain(ownerChatId);
         _poller = new TelegramPoller(client, clock, log, pollWait);
         _schedule = new DailyHeartbeatSchedule(heartbeatAt ?? DefaultHeartbeatAt, environment.Zone);
         Outbox = new Outbox(client, ownerChatId, clock, log, environment.Zone);
     }
 
-    /// <summary>Where the bot's own messages wait for the network: heartbeat, outage, power and battery notices.</summary>
+    /// <summary>Where the bot's own messages wait for the network: heartbeat, outage, camera, power and battery notices.</summary>
     public Outbox Outbox { get; }
 
     /// <summary>The phone says the network is back: if the bot was waiting to retry, it retries now (DECISIONS 023).</summary>
     /// <returns>Whether a wait was cut.</returns>
     public bool NetworkAvailable() => _poller.RetryNow();
 
+    /// <summary>
+    /// Somebody has been seen: if armed, the photo goes to the owner now, or waits in the outbox for the network. From any
+    /// thread; never throws but for the caller's cancellation.
+    /// </summary>
+    public async Task TellAsync(Sighting sighting, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(sighting);
+        if (_check?.Covers(sighting.At) == true)
+        {
+            _log.Write(LogKind.Info, "people: seen during /probar; its answer tells the owner");
+            return;
+        }
+
+        if (!_memory.Armed)
+        {
+            _log.Write(LogKind.Info, "people: disarmed; owner not told");
+            return;
+        }
+
+        Outbox.Enqueue(BotTexts.SomebodySeen(sighting.At, _environment.Zone), sighting.Jpeg);
+        _log.Write(LogKind.Info, await Outbox.FlushAsync(cancellationToken).ConfigureAwait(false) > 0 && Outbox.Count == 0
+            ? "people: owner told"
+            : "people: notice waiting for the network");
+    }
+
     /// <summary>Runs both loops until cancelled; never ends on its own.</summary>
     public async Task RunAsync(CancellationToken cancellationToken)
     {
         _log.Write(LogKind.Info, "telegram: bot started");
         await Task.WhenAll(
-            _poller.RunAsync(HandleAsync, ReconnectedAsync, cancellationToken),
+            _poller.RunAsync(HandleAsync, ReconnectedAsync, GaveUpAsync, cancellationToken),
             ClockAsync(cancellationToken)).ConfigureAwait(false);
     }
 
     private async Task HandleAsync(IncomingMessage message, CancellationToken cancellationToken)
     {
         var decision = _brain.Decide(message);
+        var received = _clock.GetUtcNow();
+        if (received - message.SentAt > LateAfter && IsRiskyLate(decision))
+        {
+            // Never silently: the owner may be counting on it.
+            await _client.SendMessageAsync(_owner, BotTexts.TooLate(Asked(decision), decision is BotDecision.SetArmed, message.SentAt, received, _environment.Zone), cancellationToken).ConfigureAwait(false);
+            _log.Write(LogKind.Info, $"telegram: {Asked(decision)} came {(received - message.SentAt).TotalMinutes:0} min late; not obeyed");
+            await Outbox.FlushAsync(cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
         switch (decision)
         {
             case BotDecision.Ignore ignore:
@@ -102,7 +149,8 @@ public sealed class BotRunner
                 break;
 
             case BotDecision.SendStatus:
-                var status = BotTexts.Status(_environment.ReadDevice(), _environment.WatchingFor, _memory.LastDailyHeartbeat, _clock.GetUtcNow(), _environment.Zone);
+                var asked = _clock.GetUtcNow();
+                var status = BotTexts.Status(_environment.ReadDevice(), _environment.WatchingFor, CameraWatch.BlindSince(_environment.LastFrameAt, asked), _memory.Armed, _environment.SeesPeople, _memory.LastDailyHeartbeat, asked, _environment.Zone);
                 await _client.SendMessageAsync(_owner, status, cancellationToken).ConfigureAwait(false);
                 break;
 
@@ -120,6 +168,22 @@ public sealed class BotRunner
 
                 break;
 
+            case BotDecision.SetArmed set:
+                // Before answering: if the answer cannot go out, the owner's wish still stands.
+                _memory.Armed = set.Armed;
+                await _client.SendMessageAsync(_owner, set.Armed ? BotTexts.ArmedNow(_environment.SeesPeople) : BotTexts.DisarmedNow, cancellationToken).ConfigureAwait(false);
+                break;
+
+            case BotDecision.StartCheck:
+                var canCheck = _check is not null && _environment.SeesPeople;
+                if (canCheck)
+                {
+                    _check!.Start(_clock.GetUtcNow());
+                }
+
+                await _client.SendMessageAsync(_owner, BotTexts.CheckStarted(canCheck), cancellationToken).ConfigureAwait(false);
+                break;
+
             case BotDecision.Record record:
                 await _client.SendMessageAsync(_owner, Record(record.Command), cancellationToken).ConfigureAwait(false);
                 break;
@@ -132,10 +196,40 @@ public sealed class BotRunner
         await Outbox.FlushAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// The orders that could leave the owner without notices, or act out a scene with nobody there, if obeyed hours later.
+    /// Arming is not one: a notice too many beats a silence (DECISIONS 035). Nor is one already obeyed, whose answer is
+    /// what is late.
+    /// </summary>
+    private bool IsRiskyLate(BotDecision decision) => decision switch
+    {
+        BotDecision.SetArmed { Armed: false } => _memory.Armed,
+        BotDecision.StartCheck => true,
+        BotDecision.Record { Command: RecordingCommand.Start } => _recorder is { Current: null },
+        _ => false,
+    };
+
+    /// <summary>An answer that would not go out: the owner hears it instead of waiting for it (DECISIONS 031).</summary>
+    private async Task GaveUpAsync(IncomingMessage message, CancellationToken cancellationToken)
+    {
+        var decision = _brain.Decide(message);
+        if (decision is BotDecision.Ignore)
+        {
+            return;
+        }
+
+        var asked = Asked(decision) is ['/', ..] command ? command : null;
+        Outbox.Enqueue(BotTexts.NotAnswered(asked, message.SentAt, _clock.GetUtcNow(), _environment.Zone));
+        await Outbox.FlushAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     private static string Asked(BotDecision decision) => decision switch
     {
         BotDecision.SendStatus => "/estado",
         BotDecision.SendPhoto => "/foto",
+        BotDecision.SetArmed { Armed: true } => "/armar",
+        BotDecision.SetArmed => "/desarmar",
+        BotDecision.StartCheck => "/probar",
         BotDecision.Reply { Text: BotTexts.Help } => "/ayuda",
         BotDecision.Record { Command: RecordingCommand.Stop } => "/grabar parar",
         BotDecision.Record => "/grabar",
@@ -196,7 +290,7 @@ public sealed class BotRunner
     }
 
     /// <summary>
-    /// Once a minute at least: looks at the phone for power and battery notices, writes the daily heartbeat when due,
+    /// Once a minute at least: looks at the camera and the phone for notices, writes the daily heartbeat when due,
     /// and sends what waits in the outbox.
     /// </summary>
     private async Task ClockAsync(CancellationToken cancellationToken)
@@ -207,16 +301,24 @@ public sealed class BotRunner
             try
             {
                 var now = _clock.GetUtcNow();
+                var lastFrameAt = _environment.LastFrameAt;
+                if (_camera.Observe(lastFrameAt, now) is { } seen)
+                {
+                    Tell(seen, now);
+                }
+
                 var device = _environment.ReadDevice();
                 foreach (var notice in _power.Observe(device, now))
                 {
                     Tell(notice, now);
                 }
 
-                var plan = _schedule.Plan(now, _memory.LastDailyHeartbeat);
+                // Written down, not recomputed: otherwise the first one is always "the next one" and never goes out.
+                var lastSent = _memory.LastDailyHeartbeat ?? (_memory.HeartbeatsSince ??= now);
+                var plan = _schedule.Plan(now, lastSent);
                 if (plan.SendAt <= now)
                 {
-                    Outbox.Enqueue(BotTexts.DailyHeartbeat(device, _environment.WatchingFor, OutagesSince(now - Day), _power.CutsSince(now - Day), plan, _environment.Zone));
+                    Outbox.Enqueue(BotTexts.DailyHeartbeat(device, _environment.WatchingFor, CameraWatch.BlindSince(lastFrameAt, now), _memory.Armed, _environment.SeesPeople, OutagesSince(now - Day), _power.CutsSince(now - Day), plan, _environment.Zone));
                     _memory.LastDailyHeartbeat = now;
                     _log.Write(LogKind.Info, plan.Late ? "telegram: daily heartbeat written (late)" : "telegram: daily heartbeat written");
                 }
@@ -234,6 +336,17 @@ public sealed class BotRunner
                 if (_recorder?.Current is { } recording && recording.EndsAt - now < nap)
                 {
                     nap = recording.EndsAt - now;
+                }
+
+                // The loop wakes at least once a minute and a check lasts one, so it is always awake to see the end coming.
+                if (_check?.TakeFinished(now) is { } check)
+                {
+                    await TellAsync(check, cancellationToken).ConfigureAwait(false);
+                }
+
+                if (_check?.EndsAt is { } checkEnds && checkEnds - now < nap)
+                {
+                    nap = checkEnds - now;
                 }
 
                 if (Outbox.Count > 0)
@@ -260,6 +373,40 @@ public sealed class BotRunner
                 return;
             }
         }
+    }
+
+    /// <summary>Queues how a check went, with its best photo, or one of now if the model looked at none.</summary>
+    private async Task TellAsync(PlacementResult check, CancellationToken cancellationToken)
+    {
+        var jpeg = check.Jpeg;
+        if (jpeg is null)
+        {
+            try
+            {
+                jpeg = await _environment.TakePhotoAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception error) when (error is not OperationCanceledException)
+            {
+                _log.Write(LogKind.Error, $"check: no photo: {error.GetType().Name}: {error.Message}");
+            }
+        }
+
+        Outbox.Enqueue(jpeg is null ? BotTexts.CheckWithoutCamera : BotTexts.CheckFinished(check), jpeg);
+        _log.Write(LogKind.Info, $"check: looked={check.Looked} seen={check.Seen} moved={(check.Moved ? "yes" : "no")}");
+    }
+
+    /// <summary>Queues a camera notice for the owner and leaves a line in the log, which outlives the queue.</summary>
+    private void Tell(CameraNotice notice, DateTimeOffset now)
+    {
+        var (text, line) = notice switch
+        {
+            CameraNotice.Lost lost => (BotTexts.CameraLost(lost, now, _environment.Zone), $"camera: no frames since {lost.Since:yyyy-MM-ddTHH:mm:ssZ}; owner told"),
+            CameraNotice.Back back => (BotTexts.CameraBack(back), $"camera: frames again after {back.Silence.TotalMinutes:0} min; owner told"),
+            _ => throw new InvalidOperationException($"Unknown notice {notice.GetType().Name}"),
+        };
+
+        Outbox.Enqueue(text);
+        _log.Write(LogKind.Info, line);
     }
 
     /// <summary>Queues a power notice for the owner and leaves a line in the log, which outlives the queue.</summary>

@@ -24,28 +24,52 @@ public partial class WatchPage : ContentPage
         _phone = phone;
         InitializeComponent();
         Version.Text = $"v{AppInfo.Current.VersionString}";
-        _watch.RunningChanged += (_, _) => MainThread.BeginInvokeOnMainThread(() =>
-        {
-            ShowWatchState();
-            ShowLogTail();
-        });
+        Loaded += (_, _) => Listen();
+        Unloaded += (_, _) => StopListening();
     }
 
-    private bool _watchingResume;
+    private Window? _listenedWindow;
 
     protected override void OnAppearing()
     {
         base.OnAppearing();
-        // Back from a system dialog or the settings app, the page is not "appearing" again but the window resumes:
-        // that is when the battery exemption may have changed.
-        if (!_watchingResume && Window is { } window)
-        {
-            _watchingResume = true;
-            window.Resumed += (_, _) => Refresh();
-        }
-
         Refresh();
     }
+
+    /// <summary>
+    /// Only while on screen: the controller outlives the page, and would keep every page Android closed, still redrawing
+    /// itself on each change.
+    /// </summary>
+    private void Listen()
+    {
+        StopListening();
+        _watch.RunningChanged += OnRunningChanged;
+        // Back from a system dialog or the settings app, the page is not "appearing" again but the window resumes:
+        // that is when the battery exemption may have changed.
+        _listenedWindow = Window;
+        if (_listenedWindow is not null)
+        {
+            _listenedWindow.Resumed += OnResumed;
+        }
+    }
+
+    private void StopListening()
+    {
+        _watch.RunningChanged -= OnRunningChanged;
+        if (_listenedWindow is not null)
+        {
+            _listenedWindow.Resumed -= OnResumed;
+            _listenedWindow = null;
+        }
+    }
+
+    private void OnResumed(object? sender, EventArgs e) => Refresh();
+
+    private void OnRunningChanged(object? sender, EventArgs e) => MainThread.BeginInvokeOnMainThread(() =>
+    {
+        ShowWatchState();
+        ShowLogTail();
+    });
 
     private void Refresh()
     {

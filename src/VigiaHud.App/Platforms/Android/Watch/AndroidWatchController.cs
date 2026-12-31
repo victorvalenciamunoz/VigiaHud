@@ -25,9 +25,7 @@ public sealed class AndroidWatchController : IWatchController
     {
         try
         {
-            var context = global::Android.App.Application.Context;
-            var intent = new Intent(context, typeof(WatchService)).SetAction(WatchService.ActionStart);
-            context.StartForegroundService(intent);
+            WatchService.RequestStart(global::Android.App.Application.Context);
             // Remembered only once the request went through (DECISIONS 011). If the service then fails to start,
             // it says so in the log and the flag stays: a reboot is a fair second chance for a transient failure.
             _settings.Enabled = true;

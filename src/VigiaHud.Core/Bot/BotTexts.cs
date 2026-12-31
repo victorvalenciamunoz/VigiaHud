@@ -14,7 +14,10 @@ public static class BotTexts
     public const string Help =
         "Soy VigíaHud. Esto es lo que sé hacer:\n" +
         "/foto: una foto de ahora.\n" +
-        "/estado: batería, cargador, temperatura y tiempo vigilando.\n" +
+        "/armar: te aviso con una foto si veo a alguien.\n" +
+        "/desarmar: sigo vigilando, pero no te aviso.\n" +
+        "/estado: batería, cargador, temperatura, tiempo vigilando y si estoy armado.\n" +
+        "/probar: cruza por delante y te digo si te veo desde donde estoy.\n" +
         "/ayuda: esta lista.\n" +
         "/grabar: graba una escena de prueba para ajustar el detector.\n" +
         "Cada mañana te escribo para decirte que sigo vivo. Si un día no llega, algo falla.";
@@ -22,17 +25,18 @@ public static class BotTexts
     public const string Unknown = "No te entiendo. Escribe /ayuda para ver lo que sé hacer.";
 
     /// <summary>
-    /// The answer to <c>/estado</c>: time watching, battery and charger, temperature, the last daily heartbeat, and a
+    /// The answer to <c>/estado</c>: time watching and whether the camera sees, whether it is armed, battery and charger, temperature, the last daily heartbeat, and a
     /// warning if Android may put the watch to sleep (the battery-optimization exemption is lost on every reboot).
     /// </summary>
-    public static string Status(DeviceStatus device, TimeSpan watching, DateTimeOffset? lastDailyHeartbeat, DateTimeOffset now, TimeZoneInfo zone)
+    public static string Status(DeviceStatus device, TimeSpan watching, DateTimeOffset? blindSince, bool armed, bool seesPeople, DateTimeOffset? lastDailyHeartbeat, DateTimeOffset now, TimeZoneInfo zone)
     {
         ArgumentNullException.ThrowIfNull(device);
         ArgumentNullException.ThrowIfNull(zone);
 
         var lines = new List<string>
         {
-            $"Vigilando desde hace {Duration(watching)}.",
+            Watching(watching, blindSince, now, zone),
+            Guard(armed, seesPeople),
             Battery(device),
             lastDailyHeartbeat is { } beat
                 ? $"Último latido diario: {Moment(beat, now, zone)}."
@@ -46,6 +50,23 @@ public static class BotTexts
 
     public const string CameraNotReady = "Ahora no puedo hacer la foto: la cámara no está lista. Prueba otra vez en un minuto.";
 
+    /// <summary>For an order that came too late to obey (<see cref="BotRunner.LateAfter"/>, DECISIONS 038).</summary>
+    /// <param name="command">The command as the bot names it.</param>
+    /// <param name="stillArmed">Whether to add that the notices stay on, which is what a late <c>/desarmar</c> leaves in doubt.</param>
+    public static string TooLate(string command, bool stillArmed, DateTimeOffset sentAt, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        ArgumentNullException.ThrowIfNull(zone);
+        return $"Tu {command} de {Moment(sentAt, now, zone)} me ha llegado tarde y no lo he hecho{(stillArmed ? ": sigo armado" : string.Empty)}. Si aún lo quieres, pídemelo otra vez.";
+    }
+
+    /// <summary>For an answer given up after <see cref="Telegram.TelegramPoller.MaxAttempts"/> attempts.</summary>
+    /// <param name="command">The command as the bot names it; null for a message that was none.</param>
+    public static string NotAnswered(string? command, DateTimeOffset sentAt, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        ArgumentNullException.ThrowIfNull(zone);
+        return $"No he podido contestar a tu {command ?? "mensaje"} de {Moment(sentAt, now, zone)}: lo he intentado {Telegram.TelegramPoller.MaxAttempts} veces. Pídemelo otra vez.";
+    }
+
     /// <summary>
     /// The daily "sigo vivo" (PLAN, phase 2): time watching, battery, and the cuts of the last 24 hours, connection
     /// and power, short ones included. A late one says so and which hour it was meant for (DECISIONS 019).
@@ -53,6 +74,9 @@ public static class BotTexts
     public static string DailyHeartbeat(
         DeviceStatus device,
         TimeSpan watching,
+        DateTimeOffset? blindSince,
+        bool armed,
+        bool seesPeople,
         IReadOnlyCollection<Telegram.Outage> outagesLastDay,
         IReadOnlyCollection<PowerCut> powerCutsLastDay,
         HeartbeatPlan plan,
@@ -64,13 +88,15 @@ public static class BotTexts
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(zone);
 
+        var now = plan.SendAt;
         var due = TimeZoneInfo.ConvertTime(plan.DueAt, zone);
         var connection = Cuts("conexión", [.. outagesLastDay.Select(o => o.Duration)]);
         var power = Cuts("corriente", [.. powerCutsLastDay.Select(c => c.Duration)]);
         var lines = new List<string>
         {
             plan.Late ? string.Create(Spanish, $"Sigo vivo (con retraso: a las {due:HH:mm} no pude).") : "Sigo vivo.",
-            $"Vigilando desde hace {Duration(watching)}.",
+            Watching(watching, blindSince, now, zone),
+            Guard(armed, seesPeople),
             Battery(device),
             outagesLastDay.Count == 0 && powerCutsLastDay.Count == 0
                 ? "Últimas 24 h: sin cortes de conexión ni de corriente."
@@ -78,6 +104,27 @@ public static class BotTexts
         };
         AddDozeWarning(lines, device);
         return string.Join('\n', lines);
+    }
+
+    /// <summary>
+    /// The line that says whether the watch sees: being alive is not enough, a watch without frames watches nothing
+    /// (DECISIONS 030).
+    /// </summary>
+    private static string Watching(TimeSpan watching, DateTimeOffset? blindSince, DateTimeOffset now, TimeZoneInfo zone) => blindSince is { } since
+        ? $"Ojo: no estoy vigilando. La cámara no da fotos desde {Moment(since, now, zone)}."
+        : $"Vigilando desde hace {Duration(watching)}. La cámara da fotos.";
+
+    public static string CameraLost(CameraNotice.Lost notice, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        ArgumentNullException.ThrowIfNull(notice);
+        ArgumentNullException.ThrowIfNull(zone);
+        return $"La cámara no da fotos desde {Moment(notice.Since, now, zone)}: ahora mismo no vigilo. Sigo intentando abrirla y te aviso si vuelve.";
+    }
+
+    public static string CameraBack(CameraNotice.Back notice)
+    {
+        ArgumentNullException.ThrowIfNull(notice);
+        return $"La cámara vuelve a dar fotos. Estuve {Duration(notice.Silence)} sin vigilar.";
     }
 
     /// <summary>"Sin corriente desde hoy a las 03:12: …" with the battery and the rough margin left.</summary>
@@ -131,6 +178,55 @@ public static class BotTexts
             ? string.Create(Spanish, $", {celsius:0.0} °C")
             : string.Empty;
         return $"{battery}, {charger}{temperature}.";
+    }
+
+    /// <summary>
+    /// Whether the owner will hear of whoever comes in, in every status and heartbeat: a watch left disarmed, or one that
+    /// cannot tell people, looks just like a quiet house.
+    /// </summary>
+    private static string Guard(bool armed, bool seesPeople) => (armed, seesPeople) switch
+    {
+        (true, true) => "Armado: si veo a alguien, te aviso.",
+        (true, false) => "Armado, pero " + CannotTell,
+        (false, true) => "Desarmado: si veo a alguien, no te aviso.",
+        (false, false) => "Desarmado, y además " + CannotTell,
+    };
+
+    private const string CannotTell = "ahora no sé reconocer personas: no te avisaré aunque pase alguien.";
+
+    /// <summary>The answer to <c>/armar</c>. The visit under way, often the owner leaving, is not told (DECISIONS 034).</summary>
+    public static string ArmedNow(bool seesPeople) => seesPeople
+        ? $"Armado. Si veo a alguien, te aviso con una foto. Si ahora hay alguien a la vista, empiezo cuando pasen {People.SightingKeeper.VisitGap.TotalMinutes:0} min sin ver a nadie."
+        : Guard(armed: true, seesPeople);
+
+    public const string DisarmedNow = "Desarmado. Sigo vigilando y guardo las fotos en el móvil, pero no te aviso. Escribe /armar antes de irte.";
+
+    /// <summary>The answer to <c>/probar</c>; without a model there is nothing to check.</summary>
+    public static string CheckStarted(bool seesPeople) => seesPeople
+        ? $"Cruza ahora por delante de la cámara, como lo haría alguien que entra. En {Duration(People.PlacementCheck.Length)} te digo si te he visto."
+        : "No puedo hacer la prueba: ahora no sé reconocer personas.";
+
+    /// <summary>How the check went, as the caption of its photo. It speaks of this light only: the model sees badly in the dark.</summary>
+    public static string CheckFinished(People.PlacementResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        return result switch
+        {
+            // Not "out of the photos looked at": in many of those the owner is no longer in view, and it reads as misses.
+            { Seen: > 1 } => $"Te he visto en {result.Seen} fotos. Desde aquí, y con esta luz, puedo avisarte.",
+            { Seen: 1 } => "Te he visto, pero solo en una foto. Desde aquí, y con esta luz, puedo avisarte, aunque con poco margen. Repite con /probar y, si vuelve a salir una sola, prueba a mover el móvil para que se vea más trozo de la habitación.",
+            { Moved: true } => "Algo se ha movido, pero no he reconocido a nadie: desde aquí no te avisaría. Si la foto está oscura, hace falta más luz; si la persona sale muy pequeña o cortada, cambia el móvil de sitio. Después repite con /probar.",
+            _ => "No se ha movido nada. Mira en la foto si la cámara apunta a donde has cruzado y repite con /probar.",
+        };
+    }
+
+    public const string CheckWithoutCamera = "No he podido hacer la prueba: la cámara no da fotos. Repite con /probar en un minuto.";
+
+    /// <summary>The caption of the photo with somebody.</summary>
+    public static string SomebodySeen(DateTimeOffset at, TimeZoneInfo zone)
+    {
+        ArgumentNullException.ThrowIfNull(zone);
+        return string.Create(Spanish, $"Hay alguien. Lo he visto a las {TimeZoneInfo.ConvertTime(at, zone):HH:mm}.");
     }
 
     private static void AddDozeWarning(List<string> lines, DeviceStatus device)

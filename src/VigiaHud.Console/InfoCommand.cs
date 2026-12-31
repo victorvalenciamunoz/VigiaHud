@@ -14,6 +14,7 @@ public static class InfoCommand
 
     public static int Run(Options options, TextWriter output)
     {
+        options.Allow(argument: false);
         var recordings = options.Recordings();
         if (recordings.Count == 0)
         {

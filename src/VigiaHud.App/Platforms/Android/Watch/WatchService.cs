@@ -7,9 +7,12 @@ using VigiaHud.App.Platforms.Android.Bot;
 using VigiaHud.Core.Bot;
 using VigiaHud.Core.Device;
 using VigiaHud.Core.Logging;
+using VigiaHud.Core.Motion;
+using VigiaHud.Core.People;
 using VigiaHud.Core.Recording;
 using VigiaHud.Core.Telegram;
 using VigiaHud.Core.Watch;
+using VigiaHud.Onnx;
 
 namespace VigiaHud.App.Platforms.Android.Watch;
 
@@ -34,6 +37,9 @@ public sealed class WatchService : Service
     /// <summary>Under the app's files, where <c>scripts/pull-recordings.ps1</c> looks for them.</summary>
     public const string RecordingsDirectory = "recordings";
 
+    /// <summary>Under the app's files: the photos with somebody, apart from the periodic ones so neither pushes the other out.</summary>
+    private const string PeopleDirectory = "people";
+
     /// <summary>Long enough to outlast a missed minute or two, short enough that a forgotten lock dies on its own.</summary>
     private static readonly TimeSpan WakeLockHold = TimeSpan.FromMinutes(15);
 
@@ -42,6 +48,12 @@ public sealed class WatchService : Service
 
     /// <summary>How long a large photo may take before <c>/foto</c> falls back to a stream frame.</summary>
     private static readonly TimeSpan StillTimeout = TimeSpan.FromSeconds(5);
+
+    /// <summary>The person model, under the app's files. Without it the watch runs as before (DECISIONS 032).</summary>
+    private const string PersonModelFile = "models/yolox_nano.onnx";
+
+    /// <summary>One thread: two answer sooner but spend the same, and there are 2 s for each photo (DECISIONS 032).</summary>
+    private const int PersonModelThreads = 1;
 
     /// <summary>Which way the phone stands, read once per photo so the photo comes out upright (DECISIONS 022).</summary>
     private Platforms.Android.Device.GravityReader? _gravity;
@@ -61,12 +73,23 @@ public sealed class WatchService : Service
     private SnapshotStore? _snapshots;
     private CameraCapturer? _camera;
     private Recorder? _recorder;
+    private OnnxNetwork? _personModel;
+    private PersonScan? _people;
+    private SightingKeeper? _sightings;
+    private readonly PlacementCheck _check = new();
+
+    /// <summary>How much a stream frame must turn to stand upright; looked at once a minute, as the phone hardly moves.</summary>
+    private volatile int _uprightTurn = 90;
     private Java.Lang.Runnable? _tick;
     private DateTimeOffset _startedAt;
     private readonly object _frameGate = new();
     private (byte[] Jpeg, DateTimeOffset At)? _latestFrame;
     private CancellationTokenSource? _botStop;
     private NetworkWatcher? _network;
+    private volatile BotRunner? _bot;
+
+    /// <summary>The bot could not start or died: the watch goes on without it, and the watchdog tries again.</summary>
+    private volatile bool _botFailed;
 
     public static bool IsRunning
     {
@@ -79,8 +102,29 @@ public sealed class WatchService : Service
     public override IBinder? OnBind(Intent? intent) => null;
 
     /// <summary>
-    /// Called by the watchdog alarm, which wakes the CPU even from deep sleep: renew the wake lock and, if the camera
-    /// is lost, reopen it now. Handler timers count awake time only, so on a sleeping phone they may never fire.
+    /// For everyone who starts the watch (page, boot, watchdog). Without the camera permission it throws instead of
+    /// asking Android: from Android 14 a camera service may not even go to the foreground without it, and an app that
+    /// asks for a foreground service and does not deliver is killed.
+    /// </summary>
+    public static void RequestStart(Context context)
+    {
+        if (!HasCameraPermission(context))
+        {
+            throw new InvalidOperationException(CameraPermissionMissing);
+        }
+
+        context.StartForegroundService(new Intent(context, typeof(WatchService)).SetAction(ActionStart));
+    }
+
+    private const string CameraPermissionMissing = "camera permission missing; the watch cannot start. Open the app and press INICIAR.";
+
+    private static bool HasCameraPermission(Context context) =>
+        context.CheckSelfPermission(global::Android.Manifest.Permission.Camera) == Permission.Granted;
+
+    /// <summary>
+    /// Called by the watchdog alarm, which wakes the CPU even from deep sleep: renew the wake lock, reopen the camera
+    /// now if it is lost or stalled, and start the bot again if it failed. Handler timers count awake time only, so on a
+    /// sleeping phone they may never fire.
     /// </summary>
     public static void CheckFromWatchdog()
     {
@@ -99,6 +143,12 @@ public sealed class WatchService : Service
 
             service.RenewWakeLock();
             service._camera?.EnsureStreaming();
+            if (service._botFailed)
+            {
+                service._log?.Write(LogKind.Info, "watchdog: bot not running; starting it again");
+                service.StopBot();
+                service.StartBot();
+            }
         });
     }
 
@@ -124,16 +174,22 @@ public sealed class WatchService : Service
         {
             if (!IsRunning)
             {
-                // Started from the page, from boot or after an update: the permission may have gone since the owner
-                // granted it. Without it the camera would fail and retry every 30 s forever without naming the cause.
-                if (CheckSelfPermission(global::Android.Manifest.Permission.Camera) != Permission.Granted)
+                // First of all, the alarm that outlives this process (DECISIONS 012): whatever fails below, or if we die
+                // and the sticky restart fails, it starts us again.
+                WatchdogReceiver.Schedule(this);
+                // Then the foreground, before any check that may stop us: Android kills an app that stops a service it
+                // asked for as foreground without having shown the notification.
+                StartForegroundWithNotification();
+                // Restarted by Android: the permission may have gone since the owner granted it. Without it the camera
+                // would fail and retry every 30 s forever without naming the cause.
+                if (!HasCameraPermission(this))
                 {
-                    _log?.Write(LogKind.Error, "camera permission missing; the watch cannot start. Open the app and press INICIAR.");
+                    _log?.Write(LogKind.Error, CameraPermissionMissing);
+                    StopForeground(StopForegroundFlags.Remove);
                     StopSelf();
                     return StartCommandResult.NotSticky;
                 }
 
-                StartForegroundWithNotification();
                 AcquireWakeLock();
                 // The log line goes first: the page refreshes its tail when it hears RunningChanged.
                 var restarted = intent is null || flags.HasFlag(StartCommandFlags.Redelivery) || flags.HasFlag(StartCommandFlags.Retry);
@@ -147,8 +203,6 @@ public sealed class WatchService : Service
 
                 StartCapturing();
                 StartBot();
-                // The alarm that outlives this process (DECISIONS 012): if we die and the sticky restart fails, it starts us again.
-                WatchdogReceiver.Schedule(this);
                 _current = this;
                 SetRunning(true);
             }
@@ -198,6 +252,7 @@ public sealed class WatchService : Service
         _snapshots = new SnapshotStore(Path.Combine(FilesDir!.AbsolutePath, "snapshots"), MaxSnapshots);
         // Private storage, never the gallery: no cloud backup picks the recordings up (DECISIONS 024).
         _recorder = new Recorder(Path.Combine(FilesDir!.AbsolutePath, RecordingsDirectory), _clock, _log, FreeBytes);
+        StartPeople();
         _camera = new CameraCapturer(this, _log, OnFrame, OnFrameFailed, _recorder);
         _camera.Open();
 
@@ -226,7 +281,63 @@ public sealed class WatchService : Service
         _camera = null;
         _recorder?.Dispose();
         _recorder = null;
+        StopPeople();
         _reporter = null;
+    }
+
+    /// <summary>
+    /// Loads the person model if the phone has it. A fault here leaves the watch without it, never without the watch.
+    /// </summary>
+    private void StartPeople()
+    {
+        var path = Path.Combine(FilesDir!.AbsolutePath, PersonModelFile);
+        if (!File.Exists(path))
+        {
+            _log!.Write(LogKind.Info, "people: no model on the phone; watching without it");
+            return;
+        }
+
+        try
+        {
+            var loading = System.Diagnostics.Stopwatch.StartNew();
+            _personModel = new OnnxNetwork(path, PersonModelThreads);
+            _sightings = new SightingKeeper(new SnapshotStore(Path.Combine(FilesDir!.AbsolutePath, PeopleDirectory), MaxSnapshots), _log!);
+            _people = new PersonScan(new YoloxPersonDetector(_personModel), _clock!, _log!);
+            _log!.Write(LogKind.Info, $"people: model ready in {loading.ElapsedMilliseconds} ms");
+            ReadUprightTurn();
+        }
+        catch (Exception error)
+        {
+            _log!.Write(LogKind.Error, $"people: model could not start: {error.GetType().Name}: {error.Message}");
+            StopPeople();
+        }
+    }
+
+    private void StopPeople()
+    {
+        _people?.Dispose();
+        // A look that never ends still uses the model: better to leave it in memory than to free it under its feet.
+        if (_people?.IsIdle != false)
+        {
+            _personModel?.Dispose();
+        }
+
+        _people = null;
+        _personModel = null;
+    }
+
+    private async void ReadUprightTurn()
+    {
+        try
+        {
+            _gravity ??= new Platforms.Android.Device.GravityReader(this);
+            var rotation = await _gravity.RotationAsync(CancellationToken.None);
+            _uprightTurn = PhotoOrientation.JpegOrientation(_camera?.SensorOrientation ?? 90, rotation);
+        }
+        catch (Exception error)
+        {
+            _log?.Write(LogKind.Error, $"people: could not tell which way the phone stands: {error.GetType().Name}: {error.Message}");
+        }
     }
 
     /// <summary>Space left where the recordings go; null if Android cannot say.</summary>
@@ -242,7 +353,58 @@ public sealed class WatchService : Service
         }
     }
 
-    private void OnFrame(byte[] jpeg) => _main.Post(() =>
+    private void OnFrame(byte[] jpeg, Func<LumaImage> grey, Func<RgbImage> picture)
+    {
+        // On the camera's thread: Offer only hands the photo over.
+        var (at, sightings) = (_clock!.GetUtcNow(), _sightings);
+        _people?.Offer(grey, () => picture().Turn(_uprightTurn), look =>
+        {
+            _check.Observe(look, at, () => Upright(jpeg));
+            if (sightings?.Observe(look.Score, at, () => Upright(jpeg)) is { } sighting)
+            {
+                TellOwner(sighting);
+            }
+        });
+        _main.Post(() => OnFrame(jpeg));
+    }
+
+    /// <summary>The photo stood up; if that fails, lying as it came: better sideways than none.</summary>
+    private byte[] Upright(byte[] jpeg)
+    {
+        try
+        {
+            return UprightJpeg.Turn(jpeg, _uprightTurn);
+        }
+        catch (Exception error)
+        {
+            _log?.Write(LogKind.Error, $"people: photo not turned: {error.GetType().Name}: {error.Message}");
+            return jpeg;
+        }
+    }
+
+    /// <summary>On the looking thread: hands the notice to the bot without waiting for the network.</summary>
+    private void TellOwner(Sighting sighting)
+    {
+        if (_bot is not { } bot)
+        {
+            _log?.Write(LogKind.Error, "people: bot not running; owner not told");
+            return;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await bot.TellAsync(sighting, CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception error)
+            {
+                _log?.Write(LogKind.Error, $"people: owner not told: {error.GetType().Name}: {error.Message}");
+            }
+        });
+    }
+
+    private void OnFrame(byte[] jpeg)
     {
         if (_reporter is null)
         {
@@ -256,7 +418,7 @@ public sealed class WatchService : Service
         }
 
         HandleTick(_reporter.OnFrame(now), now, jpeg);
-    });
+    }
 
     /// <summary>
     /// For <c>/foto</c>, from the bot's thread: a large photo from the camera, or the newest stream frame if the camera
@@ -297,11 +459,39 @@ public sealed class WatchService : Service
         }
     }
 
+    /// <summary>When the newest frame came, or when the watch started if none has; called from the bot thread.</summary>
+    private DateTimeOffset LastFrameAt()
+    {
+        lock (_frameGate)
+        {
+            return _latestFrame?.At ?? _startedAt;
+        }
+    }
+
+    /// <summary>
+    /// Starts the bot without letting it take the watch down: a fault (an unreadable file, a refused network callback)
+    /// is logged and the watchdog tries again in a few minutes.
+    /// </summary>
+    private void StartBot()
+    {
+        _botFailed = false;
+        try
+        {
+            LaunchBot();
+        }
+        catch (Exception error)
+        {
+            _log?.Write(LogKind.Error, $"telegram: bot could not start: {error.GetType().Name}: {error.Message}");
+            StopBot();
+            _botFailed = true;
+        }
+    }
+
     /// <summary>
     /// Starts the Telegram bot (phase 2) if the phone has its secrets (DECISIONS 021). Without them the watch runs as in
     /// phase 1 and says so in the log. The bot runs on its own thread and never stops the watch: a fault there is logged.
     /// </summary>
-    private void StartBot()
+    private void LaunchBot()
     {
         var path = Path.Combine(FilesDir!.AbsolutePath, TelegramSecrets.FileName);
         var secrets = File.Exists(path) ? TelegramSecrets.TryParse(File.ReadAllText(path)) : null;
@@ -311,9 +501,10 @@ public sealed class WatchService : Service
             return;
         }
 
-        var environment = new AndroidBotEnvironment(_device, () => _clock!.GetUtcNow() - _startedAt, TakePhotoAsync);
+        var environment = new AndroidBotEnvironment(_device, () => _clock!.GetUtcNow() - _startedAt, LastFrameAt, () => _people?.IsWorking == true, TakePhotoAsync);
         var client = new TelegramClient(new HttpClient { Timeout = Timeout.InfiniteTimeSpan }, secrets.Token);
-        var runner = new BotRunner(client, secrets.ChatId, environment, new PreferencesBotMemory(), _clock!, _log!, recorder: _recorder);
+        var runner = new BotRunner(client, secrets.ChatId, environment, new PreferencesBotMemory(), _clock!, _log!, recorder: _recorder, check: _check);
+        _bot = runner;
         var log = _log!;
         _network = new NetworkWatcher(this, () =>
         {
@@ -336,12 +527,14 @@ public sealed class WatchService : Service
             catch (Exception error)
             {
                 log.Write(LogKind.Error, $"telegram: bot stopped: {error.GetType().Name}: {error.Message}");
+                _botFailed = true;
             }
         });
     }
 
     private void StopBot()
     {
+        _bot = null;
         _network?.Dispose();
         _network = null;
         _botStop?.Cancel();
@@ -367,6 +560,10 @@ public sealed class WatchService : Service
             _log?.Write(LogKind.Capture, WatchMessages.Capture(report));
             // Once a minute: re-register the wake lock with the system, in case something dropped it.
             RenewWakeLock();
+            if (_people is not null)
+            {
+                ReadUprightTurn();
+            }
         }
 
         if (tick.Heartbeat)

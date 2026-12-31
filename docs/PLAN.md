@@ -34,27 +34,30 @@ sin huecos mayores de 1 minuto. Repetir 72 h antes de dar la fase por cerrada. R
 
 **Juez:** cortar el wifi del router 10 minutos y comprobar que vuelve solo y avisa del corte.
 
-## Fase 3 — Movimiento
+## Fase 3 — Detectar personas
 
-- En Core: diferencia entre frames (escala de grises, reducción, umbral, área mínima).
-- Máscaras de zonas a ignorar (ventanas, cortinas), definidas tocando sobre una foto en la app.
+Une las antiguas fases 3 (movimiento) y 4 (personas); la 5 conserva su número (DECISIONS 028).
+
+Objetivo: saber si hay alguien, en cualquier habitación, sin ajustar nada al cambiar el móvil de sitio.
+
+- El movimiento solo despierta: valores fijos y sensibles, iguales en todas partes. Sin máscaras.
+- Un modelo de detección de personas ya entrenado, en el propio móvil, decide. Valorar opciones (licencia, tamaño,
+  mantenimiento, velocidad en un móvil viejo), documentarlo y que elija el autor.
+- Probar el modelo primero en el PC, con las grabaciones que ya hay, y medir después su tiempo y su consumo en el OPPO,
+  antes de construir nada encima.
 - Cooldown para no mandar 50 avisos seguidos.
+- Solo se avisa si el modelo confirma persona. Un aviso por visita (DECISIONS 034).
+- `/armar`, `/desarmar` (estado persistente: sobrevive a reinicios). Adelantado de la fase 5 (DECISIONS 035).
+- Comprobación al colocar el móvil: se pide por Telegram, se cruza la habitación y el bot contesta con la foto y si ha
+  visto a alguien. No ajusta nada: dice si ese sitio vale.
 - Consola: pasar la detección sobre secuencias grabadas y sacar métricas.
 
-**Juez:** un conjunto de secuencias etiquetadas (con y sin persona, cambios de luz, sombras).
-Tabla de falsas alarmas y detecciones perdidas en STATUS.md.
+**Juez** (DECISIONS 039), con el móvil en su sitio y con luz: tres `/probar` cruzando cerca (le ve en los tres) y tres por el
+fondo o sentándose (le ve al menos en dos). Después, 7 días en casa del autor, con vida normal, y un aviso falso como mucho: el que
+llega con una foto sin nadie. Resultados en STATUS.md. Las grabaciones etiquetadas sirvieron para elegir el modelo y los valores, y quedan para comparar cambios.
 
-## Fase 4 — Personas
+## Fase 5 — Ráfagas y detalles
 
-- Modelo de detección de personas en el dispositivo como confirmación tras el movimiento.
-  Valorar opciones (licencia, tamaño, velocidad en un móvil viejo) y documentarlo.
-- Solo se avisa si el modelo confirma persona.
-
-**Juez:** mismas secuencias de la fase 3. Comparar la tabla antes y después del modelo.
-
-## Fase 5 — Armado, ráfagas y detalles
-
-- `/armar`, `/desarmar` (estado persistente: sobrevive a reinicios).
 - Al detectar: ráfaga de 3-5 fotos o clip corto.
 - Rotación de imágenes guardadas en el móvil (límite de espacio).
 - Comportamiento nocturno: decidir qué hacer con poca luz (umbral distinto, avisar de baja visibilidad…).

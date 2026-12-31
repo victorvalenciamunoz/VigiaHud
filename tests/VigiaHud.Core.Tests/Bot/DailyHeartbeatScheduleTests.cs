@@ -67,10 +67,11 @@ public class DailyHeartbeatScheduleTests
     [InlineData(14, 0, 2026, 10, 30)]  // after nine: tomorrow, nothing owed on a new install
     public void A_new_install_owes_nothing_and_waits_for_the_next_nine(int hour, int minute, int year, int month, int day)
     {
-        var plan = _schedule.Plan(Utc(2026, 10, 29, hour, minute), null);
+        var installed = Utc(2026, 10, 29, hour, minute);
+        var nine = _schedule.DueOn(new DateOnly(year, month, day));
 
-        Assert.False(plan.Late);
-        Assert.Equal(_schedule.DueOn(new DateOnly(year, month, day)), plan.SendAt);
+        Assert.Equal(new HeartbeatPlan(nine, false, nine), _schedule.Plan(installed, installed));
+        Assert.Equal(new HeartbeatPlan(nine, false, nine), _schedule.Plan(nine, installed));
     }
 
     [Fact]
