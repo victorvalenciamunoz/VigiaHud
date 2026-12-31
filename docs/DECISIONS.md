@@ -717,3 +717,14 @@ Formato: contexto → decisión → alternativas descartadas.
   qué falla.
 - Límite: seis pruebas en un sitio y con una luz dicen si ese sitio vale, no cómo iría en cualquier otro. Para eso está
   `/probar` cada vez que se coloca el móvil.
+
+## 040 — El primer latido diario cuenta desde que el bot empieza a esperarlo
+- Contexto: el 2026-12-31, tras casi dos días en marcha, `/estado` decía "Último latido diario: todavía ninguno". Sin un
+  latido anterior, el bot esperaba a las próximas 09:00, pero al llegar esa hora volvía a calcular y lo dejaba para el día
+  siguiente, siempre. Le pasa a cualquier instalación nueva o que pierda sus datos, como la del 2026-12-28.
+- Decisión (técnica): la primera vez que arranca, el bot apunta desde cuándo espera (`HeartbeatsSince`), y ese instante hace de
+  latido anterior hasta que sale el primero. Una instalación nueva sigue sin deber nada de antes. Se guarda en el móvil: si
+  se reinicia y se pasa la hora, el primero sale con retraso y lo dice.
+- `/estado` sigue diciendo "todavía ninguno" hasta que salga uno de verdad.
+- Alternativas: apuntar un latido falso al instalar (descartado: `/estado` mentiría); mandar uno nada más instalar
+  (descartado: no hace falta y no llegaría a su hora); guardarlo solo en memoria (descartado: un reinicio perdería el de ese día).

@@ -29,6 +29,9 @@ public interface IBotMemory
     /// <summary>When the last daily heartbeat was written (it may have gone out later, from the outbox).</summary>
     DateTimeOffset? LastDailyHeartbeat { get; set; }
 
+    /// <summary>When the bot first ran and began to wait for its first daily heartbeat (DECISIONS 040); null before that.</summary>
+    DateTimeOffset? HeartbeatsSince { get; set; }
+
     /// <summary>Whether the owner is told about whoever is seen; true until they say otherwise (DECISIONS 035).</summary>
     bool Armed { get; set; }
 }

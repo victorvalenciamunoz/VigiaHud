@@ -367,6 +367,33 @@ public sealed class BotRunnerTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task The_first_heartbeat_ever_goes_out_at_the_next_nine()
+    {
+        _clock = new SteppingClock(NineToday.AddSeconds(-30));
+
+        Run();
+        await _clock.WaitForTimersAsync(1);
+        Assert.Empty(_telegram.Sent);
+        _clock.Advance(TimeSpan.FromSeconds(30));
+        await SentAsync(1);
+
+        Assert.StartsWith("Sigo vivo.\n", _telegram.Sent[0].Text);
+        Assert.Equal(NineToday, _memory.LastDailyHeartbeat);
+    }
+
+    [Fact]
+    public async Task The_first_heartbeat_ever_missed_by_a_restart_goes_out_late()
+    {
+        _clock = new SteppingClock(NineToday.AddMinutes(90));
+        _memory.HeartbeatsSince = NineToday.AddHours(-12);
+
+        Run();
+        await SentAsync(1);
+
+        Assert.StartsWith("Sigo vivo (con retraso: a las 09:00 no pude).", _telegram.Sent[0].Text);
+    }
+
+    [Fact]
     public async Task A_missed_heartbeat_goes_out_on_start_marked_late()
     {
         _clock = new SteppingClock(NineToday.AddMinutes(90));
@@ -607,6 +634,8 @@ public sealed class BotRunnerTests : IAsyncDisposable
     private sealed class FakeMemory : IBotMemory
     {
         public DateTimeOffset? LastDailyHeartbeat { get; set; }
+
+        public DateTimeOffset? HeartbeatsSince { get; set; }
 
         public bool Armed { get; set; } = true;
     }

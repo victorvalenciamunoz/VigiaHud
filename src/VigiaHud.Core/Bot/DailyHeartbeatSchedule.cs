@@ -9,8 +9,8 @@ public sealed record HeartbeatPlan(DateTimeOffset SendAt, bool Late, DateTimeOff
 /// <summary>
 /// The daily "sigo vivo" at a fixed local time (09:00, DECISIONS 015), in the phone's zone, daylight saving
 /// included. A day's heartbeat counts as given by anything sent at or after its time. If one was missed (phone
-/// off, or the service down at that time) it goes out as soon as possible, marked as late. Nothing is owed before
-/// the first one ever: a new install waits for the next 09:00.
+/// off, or the service down at that time) it goes out as soon as possible, marked as late. A new install owes nothing
+/// from before it: it waits for the next 09:00, counting from the instant it began to wait (DECISIONS 040).
 /// </summary>
 public sealed class DailyHeartbeatSchedule
 {
@@ -42,15 +42,16 @@ public sealed class DailyHeartbeatSchedule
         return new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(local, _zone), TimeSpan.Zero);
     }
 
-    public HeartbeatPlan Plan(DateTimeOffset now, DateTimeOffset? lastSent)
+    /// <param name="lastSent">When the last one was given or, before the first ever, when the wait for it began.</param>
+    public HeartbeatPlan Plan(DateTimeOffset now, DateTimeOffset lastSent)
     {
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, _zone).DateTime);
         var dueToday = DueOn(today);
         var dueYesterday = DueOn(today.AddDays(-1));
         var lastDue = now >= dueToday ? dueToday : dueYesterday;
 
-        // First run ever, or the last due one already given: the next one is on time.
-        if (lastSent is null || lastSent >= lastDue)
+        // The last due one is already given, or is from before the first run: the next one is on time.
+        if (lastSent >= lastDue)
         {
             var next = now < dueToday ? dueToday : DueOn(today.AddDays(1));
             return new HeartbeatPlan(next, false, next);

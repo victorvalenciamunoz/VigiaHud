@@ -129,8 +129,13 @@ Las fases 1 (que sobreviva) y 2 (Telegram) están cerradas; su historia completa
 **Para seguir (2026-12-29):** de la fase solo faltan los 7 días del paso 8, ya en marcha; al acabar, resultado aquí y PR 21 fuera de
 borrador. El OPPO tiene instalada en Release la versión de `7cd9147`; se actualiza solo con `adb install -r` (`MOVIL.md`, 6 y 7).
 
+**Latido diario que no salía (2026-12-31, DECISIONS 040):** arreglado en el código. Falta instalarlo en el OPPO (`MOVIL.md`, 6 y 7),
+apuntar aquí el corte en los 7 días y ver llegar el de las 09:00 del día siguiente. Hasta entonces, que no llegue no dice nada.
+
 ### Cómo se validó
 
+- Primer latido diario (2026-12-31): 2 tests nuevos; el que reproduce el fallo fallaba antes. 507 en verde, solución con 0 avisos.
+  Sin ver en el móvil.
 - Fallos pequeños y margen al 7 % (2026-12-29): 15 tests nuevos (`BotRunnerTests`, `OutboxTests`, `LogReaderTests`), 505 en
   verde, solución con 0 avisos; los que reproducen cada fallo fallaban antes. Consola, con opciones mal escritas y una copia de
   grabación estropeada: lo dice y sigue. En el OPPO, abrir y cerrar la app cinco veces dejaba una pantalla viva cada vez (4 en

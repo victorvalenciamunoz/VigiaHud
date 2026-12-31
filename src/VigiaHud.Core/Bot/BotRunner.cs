@@ -313,7 +313,9 @@ public sealed class BotRunner
                     Tell(notice, now);
                 }
 
-                var plan = _schedule.Plan(now, _memory.LastDailyHeartbeat);
+                // Written down, not recomputed: otherwise the first one is always "the next one" and never goes out.
+                var lastSent = _memory.LastDailyHeartbeat ?? (_memory.HeartbeatsSince ??= now);
+                var plan = _schedule.Plan(now, lastSent);
                 if (plan.SendAt <= now)
                 {
                     Outbox.Enqueue(BotTexts.DailyHeartbeat(device, _environment.WatchingFor, CameraWatch.BlindSince(lastFrameAt, now), _memory.Armed, _environment.SeesPeople, OutagesSince(now - Day), _power.CutsSince(now - Day), plan, _environment.Zone));
